@@ -17,6 +17,8 @@ import com.widgetremote.ui.label
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.LocalContext
+import androidx.glance.appwidget.action.actionStartService
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -24,8 +26,6 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -44,16 +44,12 @@ import com.widgetremote.MainActivity
 import com.widgetremote.R
 import androidx.compose.ui.graphics.Color
 import androidx.glance.color.ColorProvider
-import com.widgetremote.net.UdpOnce
 import com.widgetremote.remote.RemoteKey
-import com.widgetremote.remote.jio.JioMessages
 import com.widgetremote.store.AndroidBoxStore
 import com.widgetremote.store.SavedBox
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * The home screen remote. Each tap sends one UDP packet to the saved box straight from the widget,
+ * The home screen remote. Each tap starts [KeyService], which sends one UDP packet to the saved box,
  * so it works with the app closed. With no box saved, a tap opens the app.
  */
 class RemoteWidget : GlanceAppWidget() {
@@ -76,7 +72,8 @@ class RemoteWidget : GlanceAppWidget() {
                 style = TextStyle(color = MUTED, fontSize = 12.sp),
                 maxLines = 1,
             )
-            val tap = { key: RemoteKey -> if (box == null) open else press(key) }
+            val context = LocalContext.current
+            val tap = { key: RemoteKey -> if (box == null) open else actionStartService(KeyService.intent(context, key), isForegroundService = true) }
             Keys(tap, RemoteKey.POWER, RemoteKey.UP, RemoteKey.MUTE)
             Keys(tap, RemoteKey.LEFT, RemoteKey.OK, RemoteKey.RIGHT)
             Keys(tap, RemoteKey.BACK, RemoteKey.DOWN, RemoteKey.HOME)
@@ -108,14 +105,11 @@ class RemoteWidget : GlanceAppWidget() {
     }
 
     companion object {
-        internal val KEY = ActionParameters.Key<String>("key")
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
 
         private val BACKGROUND = ColorProvider(day = Color.White, night = Color.Black)
         private val MUTED = ColorProvider(day = Color(0xFF5E5E5E), night = Color(0xFFB0B0B0))
         private val KEY_CONTENT = ColorProvider(day = Color.White, night = Color.Black)
-
-        private fun press(key: RemoteKey) = actionRunCallback<SendKey>(actionParametersOf(KEY to key.name))
 
         /** Redraw every widget after the saved box changes. */
         suspend fun refresh(context: Context) = RemoteWidget().updateAll(context)
@@ -128,18 +122,6 @@ class RemoteWidget : GlanceAppWidget() {
             } else {
                 Toast.makeText(context, "Long-press the home screen → Widgets → WidgetRemote", Toast.LENGTH_LONG).show()
             }
-        }
-    }
-}
-
-/** A widget button: one KEYCODE packet to the saved box, from a throwaway socket. */
-class SendKey : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val key = parameters[RemoteWidget.KEY]?.let { runCatching { RemoteKey.valueOf(it) }.getOrNull() } ?: return
-        val store = AndroidBoxStore(context)
-        val box = store.load() ?: return
-        withContext(Dispatchers.IO) {
-            UdpOnce.send(box.ip, JioMessages.PORT, JioMessages.key(store.clientName, box.code, key))
         }
     }
 }

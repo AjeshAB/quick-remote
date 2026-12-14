@@ -1,6 +1,23 @@
 package com.widgetremote.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.Canvas
@@ -76,6 +93,22 @@ private val POWER_RIM = Color(0xFF8E8E93)
  */
 @Composable
 fun RemoteLayout(onKey: (RemoteKey) -> Unit) {
+    // The indicator slot flashes on every key sent, like a remote's LED.
+    val led = remember { Animatable(0f) }
+    val ledScope = rememberCoroutineScope()
+    val send = { key: RemoteKey ->
+        onKey(key)
+        ledScope.launch { led.snapTo(1f); led.animateTo(0f, tween(420, easing = FastOutSlowInEasing)) }
+        Unit
+    }
+    CompositionLocalProvider(LocalLed provides led.value) { Layout(send) }
+}
+
+/** How bright the indicator is right now (0 off, 1 lit). */
+private val LocalLed = compositionLocalOf { 0f }
+
+@Composable
+private fun Layout(onKey: (RemoteKey) -> Unit) {
     val config = LocalConfiguration.current
     val w = config.screenWidthDp.dp - 48.dp
     val h = config.screenHeightDp.dp - 120.dp
@@ -115,10 +148,16 @@ private fun Body(c: Dp, content: @Composable () -> Unit) {
 @Composable
 private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit) {
     Box(Modifier.size(width, c * 0.7f)) {
-        Box(Modifier.align(Alignment.Center).size(c * 0.12f, 4.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2C2C2E)))
+        val lit = LocalLed.current
+        Box(
+            Modifier.align(Alignment.Center).size(c * 0.12f, 4.dp)
+                .shadow((6 * lit).dp, RoundedCornerShape(50), ambientColor = Color.White, spotColor = Color.White)
+                .clip(RoundedCornerShape(50)).background(lerp(Color(0xFF2C2C2E), Color.White, lit))
+        )
         PressArea(RemoteKey.POWER, onKey, Modifier.align(Alignment.CenterEnd).size(c * 0.55f), CircleShape) { down ->
+            val face by animateColorAsState(if (down) Color(0xFFD1D1D6) else POWER_FACE, tween(140), label = "power")
             Box(
-                Modifier.fillMaxSize().clip(CircleShape).background(if (down) Color(0xFFD1D1D6) else POWER_FACE).border(1.2.dp, POWER_RIM, CircleShape),
+                Modifier.fillMaxSize().clip(CircleShape).background(face).border(1.2.dp, POWER_RIM, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(c * 0.33f), tint = Color(0xFF3A3A3C)) }
         }
@@ -149,7 +188,8 @@ private fun Cell(c: Dp, content: @Composable () -> Unit) = Box(Modifier.size(c),
 @Composable
 private fun BlackKey(key: RemoteKey, icon: Int, size: Dp, onKey: (RemoteKey) -> Unit) {
     PressArea(key, onKey, Modifier.size(size), CircleShape) { down ->
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (down) KEY_DOWN else KEY), contentAlignment = Alignment.Center) {
+        val face by animateColorAsState(if (down) KEY_DOWN else KEY, tween(140), label = "key")
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(face), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(size * 0.42f), tint = Color.White)
         }
     }
@@ -160,8 +200,9 @@ private fun BlackKey(key: RemoteKey, icon: Int, size: Dp, onKey: (RemoteKey) -> 
 private fun Rocker(width: Dp, height: Dp, onKey: (RemoteKey) -> Unit) {
     Column(Modifier.size(width, height).clip(RoundedCornerShape(50)).background(KEY)) {
         for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
-            PressArea(key, onKey, Modifier.size(width, height / 2), RoundedCornerShape(0), repeat = true) { down ->
-                Box(Modifier.fillMaxSize().background(if (down) KEY_DOWN else Color.Transparent), contentAlignment = Alignment.Center) {
+            PressArea(key, onKey, Modifier.size(width, height / 2), RoundedCornerShape(0), repeat = true, sink = false) { down ->
+                val face by animateColorAsState(if (down) KEY_DOWN else Color.Transparent, tween(140), label = "rocker")
+                Box(Modifier.fillMaxSize().background(face), contentAlignment = Alignment.Center) {
                     Icon(painterResource(icon), null, Modifier.size(width * 0.42f), tint = Color.White)
                 }
             }
@@ -180,7 +221,11 @@ fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val send by rememberUpdatedState(onKey)
-    var pressed by remember { mutableStateOf<RemoteKey?>(null) }
+    var lit by remember { mutableStateOf<RemoteKey?>(null) }  // last zone touched; [glow] fades it in and out
+    val glow = remember { Animatable(0f) }
+    var touch by remember { mutableStateOf(Offset.Zero) }
+    val wave = remember { Animatable(1f) }                   // touch ripple: 0 just touched, 1 finished
+    val okPress by animateFloatAsState(if (lit == RemoteKey.OK && glow.targetValue == 1f) 0.94f else 1f, spring(0.45f, 700f), label = "ok")
 
     Box(
         Modifier
@@ -191,11 +236,15 @@ fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
                     val down = awaitFirstDown()
                     val key = padKeyAt(down.position, this.size) ?: return@awaitEachGesture
                     down.consume()
-                    pressed = key
+                    lit = key
+                    touch = down.position
+                    scope.launch { glow.animateTo(1f, tween(90)) }
+                    scope.launch { wave.snapTo(0f); wave.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
                     val repeat = press(scope, view, key != RemoteKey.OK) { send(key) }
                     waitForUpOrCancellation()
                     repeat.cancel()
-                    pressed = null
+                    release(view)
+                    scope.launch { glow.animateTo(0f, tween(260, easing = FastOutSlowInEasing)) }
                 }
             },
     ) {
@@ -208,18 +257,23 @@ fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
         Canvas(Modifier.fillMaxSize()) {
             val r = this.size.minDimension / 2
             drawCircle(KEY, r)
-            pressed?.takeIf { it != RemoteKey.OK }?.let { key ->
+            lit?.takeIf { it != RemoteKey.OK && glow.value > 0f }?.let { key ->
                 val start = when (key) { RemoteKey.RIGHT -> -45f; RemoteKey.DOWN -> 45f; RemoteKey.LEFT -> 135f; else -> 225f }
                 val inner = r * CENTER
                 val mid = (inner + r) / 2
-                drawArc(Color.White.copy(alpha = 0.10f), start, 90f, false, center - Offset(mid, mid), Size(mid * 2, mid * 2), style = Stroke(r - inner))
+                drawArc(Color.White.copy(alpha = 0.12f * glow.value), start, 90f, false, center - Offset(mid, mid), Size(mid * 2, mid * 2), style = Stroke(r - inner))
+            }
+            // A soft ripple from the finger, kept inside the pad.
+            if (wave.value < 1f) clipPath(Path().apply { addOval(Rect(center, r)) }) {
+                drawCircle(Color.White.copy(alpha = 0.14f * (1 - wave.value)), r * 1.2f * wave.value, touch)
             }
             for (angle in listOf(0.0, 90.0, 180.0, 270.0)) {
                 val a = Math.toRadians(angle)
                 drawCircle(Color.White, 2.5.dp.toPx(), center + Offset((kotlin.math.cos(a) * r * DOT).toFloat(), (kotlin.math.sin(a) * r * DOT).toFloat()))
             }
-            drawCircle(if (pressed == RemoteKey.OK) KEY_DOWN else PAD_CENTER, r * CENTER)
-            drawCircle(PAD_EDGE, r * CENTER, style = Stroke(1.dp.toPx()))
+            val okLit = if (lit == RemoteKey.OK) glow.value else 0f
+            drawCircle(lerp(PAD_CENTER, KEY_DOWN, okLit), r * CENTER * okPress)
+            drawCircle(PAD_EDGE, r * CENTER * okPress, style = Stroke(1.dp.toPx()))
         }
     }
 }
@@ -251,27 +305,42 @@ private fun PressArea(
     modifier: Modifier,
     shape: androidx.compose.ui.graphics.Shape,
     repeat: Boolean = false,
+    sink: Boolean = true,
     content: @Composable (down: Boolean) -> Unit,
 ) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val send by rememberUpdatedState(onKey)
+    val source = remember { MutableInteractionSource() }
     var down by remember { mutableStateOf(false) }
+    // Sinks a little while held and springs back on release.
+    val scale by animateFloatAsState(if (down && sink) 0.92f else 1f, spring(dampingRatio = 0.45f, stiffness = 700f), label = "sink")
     Box(
         modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
+            .indication(source, ripple(color = Color.White))
             .semantics { role = Role.Button; contentDescription = key.label(); onClick { send(key); true } }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitFirstDown().consume()
+                    val first = awaitFirstDown().also { it.consume() }
+                    val pressInteraction = PressInteraction.Press(first.position)
+                    source.tryEmit(pressInteraction)
                     down = true
                     val job = press(scope, view, repeat) { send(key) }
-                    waitForUpOrCancellation()
+                    val up = waitForUpOrCancellation()
                     job.cancel()
+                    release(view)
+                    source.tryEmit(if (up != null) PressInteraction.Release(pressInteraction) else PressInteraction.Cancel(pressInteraction))
                     down = false
                 }
             },
     ) { content(down) }
+}
+
+/** The lighter click a real button gives when let go. */
+private fun release(view: View) {
+    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
 }
 
 /** Fires once with a buzz; with [repeat], keeps firing while held (400 ms, then every 110 ms). */

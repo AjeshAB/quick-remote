@@ -18,7 +18,9 @@ Reference project: AirMouse (`~/.codex/worktrees/airmouse-android-tv/airmouse/an
 - One protocol: the Jio set‑top box Wi‑Fi remote (UDP 4445). AirMouse already uses it on real boxes.
 - Find boxes on the LAN → pair with the code shown on the TV → save → send keys from the widget and from an in‑app remote.
 
-**Not in v1:** Bluetooth, the air mouse, the keyboard, Android TV / Google TV's own remote protocol (TLS pairing on 6466/6467), and an iOS widget.
+**Wi‑Fi only.** Nothing from AirMouse's Bluetooth side is used: no HID, no Bluetooth pairing (`JioPairing.kt`), no Bluetooth permissions. Only the Wi‑Fi part of `JioRemote.kt` is ported.
+
+**Not in v1:** the air mouse, the keyboard, Android TV / Google TV's own remote protocol (TLS pairing on 6466/6467), and an iOS widget.
 The code keeps a `TvProtocol` interface so these can be added later without touching the UI or the widget.
 
 ## 2. Key design decision: the widget sends keys by itself

@@ -16,8 +16,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 
-/** [UdpLink] on a DatagramSocket bound to [port]. Holds a multicast lock while open, so broadcast replies arrive. */
-class AndroidUdpLink(context: Context, private val port: Int) : UdpLink {
+/** [UdpLink] on a DatagramSocket bound to [listenPort]. Holds a multicast lock while open, so broadcast replies arrive. */
+class AndroidUdpLink(context: Context, private val listenPort: Int) : UdpLink {
     private val app = context.applicationContext
     private val _incoming = MutableSharedFlow<Datagram>(extraBufferCapacity = 64)
     override val incoming: SharedFlow<Datagram> = _incoming.asSharedFlow()
@@ -28,8 +28,8 @@ class AndroidUdpLink(context: Context, private val port: Int) : UdpLink {
     @Synchronized override fun open(): Boolean {
         if (socket != null) return true
         val s = runCatching {
-            DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(port)) }
-        }.getOrElse { Log.w(TAG, "bind $port failed: $it"); return false }
+            DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(listenPort)) }
+        }.getOrElse { Log.w(TAG, "bind $listenPort failed: $it"); return false }
         socket = s
         lock = app.getSystemService(WifiManager::class.java)?.createMulticastLock("widgetremote")?.apply {
             setReferenceCounted(false); runCatching { acquire() }
@@ -42,7 +42,7 @@ class AndroidUdpLink(context: Context, private val port: Int) : UdpLink {
                 val ip = packet.address?.hostAddress ?: continue
                 _incoming.tryEmit(Datagram(ip, String(packet.data, 0, packet.length, Charsets.UTF_8)))
             }
-        }, "udp-$port").apply { isDaemon = true; start() }
+        }, "udp-$listenPort").apply { isDaemon = true; start() }
         return true
     }
 
@@ -53,8 +53,8 @@ class AndroidUdpLink(context: Context, private val port: Int) : UdpLink {
 
     override suspend fun send(ip: String, text: String) = withContext(Dispatchers.IO) {
         val s = socket
-        if (s == null) UdpOnce.send(ip, port, text)
-        else runCatching { s.send(packet(ip, port, text)) }.onFailure { Log.w(TAG, "send to $ip failed: $it") }
+        if (s == null) UdpOnce.send(ip, listenPort, text)
+        else runCatching { s.send(packet(ip, listenPort, text)) }.onFailure { Log.w(TAG, "send to $ip failed: $it") }
         Unit
     }
 

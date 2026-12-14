@@ -5,6 +5,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -12,11 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +36,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -51,12 +47,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
+import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -66,58 +60,123 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
 
-/** The remote, laid out for the screen: one column in portrait, D-pad in the middle in landscape. */
+// The same remote as the widget: a silver body with matte-black keys and thin white icons.
+private val KEY = Color(0xFF1C1C1E)
+private val KEY_DOWN = Color(0xFF3A3A3C)
+private val PAD_CENTER = Color(0xFF121214)
+private val PAD_EDGE = Color(0xFF2E2E31)
+private val SILVER = Brush.verticalGradient(listOf(Color(0xFFF4F4F5), Color(0xFFD9DADC), Color(0xFFA9AAAE)))
+private val POWER_FACE = Color(0xFFECECEE)
+private val POWER_RIM = Color(0xFF8E8E93)
+
+/**
+ * The remote, sized to the screen. [c] is one key cell, as in the widget:
+ *  - portrait:  Power, the clickpad, then Back | Home, Play | volume, Mute | volume
+ *  - landscape: the clickpad on the left, the two key columns on the right
+ */
 @Composable
 fun RemoteLayout(onKey: (RemoteKey) -> Unit) {
     val config = LocalConfiguration.current
+    val w = config.screenWidthDp.dp - 48.dp
+    val h = config.screenHeightDp.dp - 120.dp
     if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-        // Keep everything on one screen: the D-pad takes the height left under the top bar.
-        val pad = min(config.screenHeightDp - 96, 300).coerceAtLeast(200).dp
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { Key(RemoteKey.POWER, onKey); Key(RemoteKey.MUTE, onKey) }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Key(RemoteKey.BACK, onKey); Key(RemoteKey.HOME, onKey); Key(RemoteKey.PLAY_PAUSE, onKey)
-                }
+        val c = minOf(w / 4.64f, h / 4.25f, 110.dp)
+        Body(c) {
+            PowerStrip(c * 4.2f, c, onKey)
+            Spacer(Modifier.height(c * 0.1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(c * 2, c * 3), contentAlignment = Alignment.Center) { ClickPad(c * 2, onKey) }
+                Spacer(Modifier.width(c * 0.2f))
+                Keys(c, onKey)
             }
-            DPad(pad, onKey)
-            VolumeRocker(vertical = true, onKey)
         }
     } else {
-        val pad = min(config.screenWidthDp - 72, 300).dp
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Key(RemoteKey.POWER, onKey); Key(RemoteKey.MUTE, onKey)
-            }
-            DPad(pad, onKey)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Key(RemoteKey.BACK, onKey); Key(RemoteKey.HOME, onKey); Key(RemoteKey.PLAY_PAUSE, onKey)
-            }
-            VolumeRocker(vertical = false, onKey)
+        val c = minOf(w / 2.44f, h / 6.55f, 110.dp)
+        Body(c) {
+            PowerStrip(c * 2, c, onKey)
+            Spacer(Modifier.height(c * 0.15f))
+            ClickPad(c * 2, onKey)
+            Spacer(Modifier.height(c * 0.25f))
+            Keys(c, onKey)
         }
     }
 }
 
 @Composable
-private fun Key(key: RemoteKey, onKey: (RemoteKey) -> Unit) = RoundKey(key.icon()!!, key.label(), onClick = { onKey(key) })
+private fun Body(c: Dp, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(c * 0.5f)
+    Column(
+        Modifier.shadow(24.dp, shape).clip(shape).background(SILVER).border(1.dp, Color(0x33000000), shape).padding(c * 0.22f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
+}
 
-// ---- D-pad ----
-
-private const val INNER = 0.40f   // OK button radius, as a share of the pad radius
-private const val GROOVE = 0.05f  // gap between OK and the ring
-
-/**
- * A remote's D-pad: one ring split into four press zones around a raised OK button, with a groove between.
- * The pressed zone lights up, each press buzzes, and holding an arrow repeats it like a real remote.
- */
+/** Top of the remote: an indicator slot in the middle, the small outlined Power at the right. */
 @Composable
-fun DPad(size: Dp, onKey: (RemoteKey) -> Unit) {
-    val b = LocalButtons.current
-    val groove = MaterialTheme.colorScheme.background
+private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit) {
+    Box(Modifier.size(width, c * 0.7f)) {
+        Box(Modifier.align(Alignment.Center).size(c * 0.12f, 4.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2C2C2E)))
+        PressArea(RemoteKey.POWER, onKey, Modifier.align(Alignment.CenterEnd).size(c * 0.55f), CircleShape) { down ->
+            Box(
+                Modifier.fillMaxSize().clip(CircleShape).background(if (down) Color(0xFFD1D1D6) else POWER_FACE).border(1.2.dp, POWER_RIM, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(c * 0.33f), tint = Color(0xFF3A3A3C)) }
+        }
+    }
+}
+
+/** Back | Home, Play | volume, Mute | volume. */
+@Composable
+private fun Keys(c: Dp, onKey: (RemoteKey) -> Unit) {
+    val k = c * 0.82f
+    Row {
+        Column {
+            Cell(c) { BlackKey(RemoteKey.BACK, R.drawable.wi_back, k, onKey) }
+            Cell(c) { BlackKey(RemoteKey.PLAY_PAUSE, R.drawable.wi_play_pause, k, onKey) }
+            Cell(c) { BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, k, onKey) }
+        }
+        Column {
+            Cell(c) { BlackKey(RemoteKey.HOME, R.drawable.wi_home, k, onKey) }
+            Box(Modifier.size(c, c * 2), contentAlignment = Alignment.Center) { Rocker(k, c * 1.82f, onKey) }
+        }
+    }
+}
+
+@Composable
+private fun Cell(c: Dp, content: @Composable () -> Unit) = Box(Modifier.size(c), contentAlignment = Alignment.Center) { content() }
+
+/** A flat matte-black round key with a thin white icon; a shade lighter while pressed. */
+@Composable
+private fun BlackKey(key: RemoteKey, icon: Int, size: Dp, onKey: (RemoteKey) -> Unit) {
+    PressArea(key, onKey, Modifier.size(size), CircleShape) { down ->
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (down) KEY_DOWN else KEY), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(size * 0.42f), tint = Color.White)
+        }
+    }
+}
+
+/** Tall black volume pill: + on top, − below. Hold to keep changing the volume. */
+@Composable
+private fun Rocker(width: Dp, height: Dp, onKey: (RemoteKey) -> Unit) {
+    Column(Modifier.size(width, height).clip(RoundedCornerShape(50)).background(KEY)) {
+        for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
+            PressArea(key, onKey, Modifier.size(width, height / 2), RoundedCornerShape(0), repeat = true) { down ->
+                Box(Modifier.fillMaxSize().background(if (down) KEY_DOWN else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), null, Modifier.size(width * 0.42f), tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
+// ---- Clickpad ----
+
+private const val CENTER = 0.5f  // OK's radius, as a share of the pad radius
+private const val DOT = 0.8f     // where the direction dots sit, as a share of the pad radius
+
+/** Black clickpad: a ring with a white dot at each direction around a darker centre (OK). Hold an arrow to repeat. */
+@Composable
+fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val send by rememberUpdatedState(onKey)
@@ -126,11 +185,11 @@ fun DPad(size: Dp, onKey: (RemoteKey) -> Unit) {
     Box(
         Modifier
             .size(size)
-            .shadow(18.dp, CircleShape, ambientColor = b.glow, spotColor = b.glow)
+            .semantics { role = Role.Button; contentDescription = "Direction pad. Tap the centre for OK" }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    val key = keyAt(down.position, this.size) ?: return@awaitEachGesture
+                    val key = padKeyAt(down.position, this.size) ?: return@awaitEachGesture
                     down.consume()
                     pressed = key
                     val repeat = press(scope, view, key != RemoteKey.OK) { send(key) }
@@ -140,58 +199,39 @@ fun DPad(size: Dp, onKey: (RemoteKey) -> Unit) {
                 }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = this.size.minDimension / 2
-            val inner = r * INNER
-            val ringIn = r * (INNER + GROOVE)
-            val gradient = Brush.verticalGradient(listOf(b.top, b.bottom))
-            drawCircle(gradient, r)
-            pressed?.takeIf { it != RemoteKey.OK }?.let { key ->
-                val start = when (key) { RemoteKey.RIGHT -> -45f; RemoteKey.DOWN -> 45f; RemoteKey.LEFT -> 135f; else -> 225f }
-                val width = r - ringIn
-                val mid = ringIn + width / 2
-                drawArc(
-                    b.content.copy(alpha = 0.16f), start, 90f, useCenter = false,
-                    topLeft = center - Offset(mid, mid), size = Size(mid * 2, mid * 2), style = Stroke(width),
-                )
-            }
-            // Seams between the four zones.
-            for (angle in listOf(45f, 135f)) rotate(angle) {
-                drawLine(groove.copy(alpha = 0.55f), Offset(center.x - r, center.y), Offset(center.x + r, center.y), strokeWidth = 1.5.dp.toPx())
-            }
-            drawCircle(groove, ringIn)
-            drawCircle(Brush.verticalGradient(listOf(b.top, b.bottom), startY = center.y - inner, endY = center.y + inner), inner)
-            if (pressed == RemoteKey.OK) drawCircle(b.content.copy(alpha = 0.16f), inner)
-        }
-
-        // Chevrons sit in the middle of the ring.
-        val ringMid = size / 2 * (1 - (INNER + GROOVE + 1) / 2)
-        val chevron = (size.value * 0.13f).dp
         for ((key, align) in listOf(
             RemoteKey.UP to Alignment.TopCenter, RemoteKey.DOWN to Alignment.BottomCenter,
             RemoteKey.LEFT to Alignment.CenterStart, RemoteKey.RIGHT to Alignment.CenterEnd,
-        )) {
-            Box(Modifier.align(align).padding(ringMid - chevron / 2).size(chevron).semantics {
-                role = Role.Button; contentDescription = key.label(); onClick { send(key); true }
-            }) {
-                Icon(painterResource(key.icon()!!), null, Modifier.fillMaxSize(), tint = b.content)
+        )) Box(Modifier.align(align).size(size / 4).semantics { role = Role.Button; contentDescription = key.label(); onClick { send(key); true } })
+        Box(Modifier.align(Alignment.Center).size(size / 2).semantics { role = Role.Button; contentDescription = "OK"; onClick { send(RemoteKey.OK); true } })
+
+        Canvas(Modifier.fillMaxSize()) {
+            val r = this.size.minDimension / 2
+            drawCircle(KEY, r)
+            pressed?.takeIf { it != RemoteKey.OK }?.let { key ->
+                val start = when (key) { RemoteKey.RIGHT -> -45f; RemoteKey.DOWN -> 45f; RemoteKey.LEFT -> 135f; else -> 225f }
+                val inner = r * CENTER
+                val mid = (inner + r) / 2
+                drawArc(Color.White.copy(alpha = 0.10f), start, 90f, false, center - Offset(mid, mid), Size(mid * 2, mid * 2), style = Stroke(r - inner))
             }
+            for (angle in listOf(0.0, 90.0, 180.0, 270.0)) {
+                val a = Math.toRadians(angle)
+                drawCircle(Color.White, 2.5.dp.toPx(), center + Offset((kotlin.math.cos(a) * r * DOT).toFloat(), (kotlin.math.sin(a) * r * DOT).toFloat()))
+            }
+            drawCircle(if (pressed == RemoteKey.OK) KEY_DOWN else PAD_CENTER, r * CENTER)
+            drawCircle(PAD_EDGE, r * CENTER, style = Stroke(1.dp.toPx()))
         }
-        Text(
-            "OK", Modifier.align(Alignment.Center).semantics { role = Role.Button; onClick { send(RemoteKey.OK); true } },
-            color = b.content, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.085f).sp, letterSpacing = 0.05.em,
-        )
     }
 }
 
 /** Which part of the pad [pos] is on, or null outside it. */
-private fun keyAt(pos: Offset, size: IntSize): RemoteKey? {
+private fun padKeyAt(pos: Offset, size: IntSize): RemoteKey? {
     val dx = pos.x - size.width / 2f
     val dy = pos.y - size.height / 2f
     val r = min(size.width, size.height) / 2f
     val d = hypot(dx, dy)
     if (d > r) return null
-    if (d < r * (INNER + GROOVE)) return RemoteKey.OK
+    if (d < r * CENTER) return RemoteKey.OK
     val angle = Math.toDegrees(atan2(dy, dx).toDouble())
     return when {
         angle in -45.0..45.0 -> RemoteKey.RIGHT
@@ -201,65 +241,38 @@ private fun keyAt(pos: Offset, size: IntSize): RemoteKey? {
     }
 }
 
-// ---- Volume rocker ----
+// ---- Press behaviour ----
 
-/** A one-piece volume rocker, − and + at its ends, VOL in the middle. Hold to keep changing the volume. */
+/** A pressable area: buzzes and sends [key] on touch (repeating while held when [repeat]); [content] sees "down". */
 @Composable
-fun VolumeRocker(vertical: Boolean, onKey: (RemoteKey) -> Unit) {
-    val b = LocalButtons.current
-    val shape = RoundedCornerShape(50)
-    val modifier = Modifier
-        .then(if (vertical) Modifier.width(72.dp).height(200.dp) else Modifier.width(240.dp).height(72.dp))
-        .shadow(12.dp, shape, ambientColor = b.glow, spotColor = b.glow)
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(b.top, b.bottom)))
-    val first = if (vertical) RemoteKey.VOL_UP else RemoteKey.VOL_DOWN   // top / left
-    val last = if (vertical) RemoteKey.VOL_DOWN else RemoteKey.VOL_UP
-    if (vertical) Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        RockerHalf(first, onKey); RockerLabel(); RockerHalf(last, onKey)
-    } else Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        RockerHalf(first, onKey); RockerLabel(); RockerHalf(last, onKey)
-    }
-}
-
-@Composable
-private fun RockerLabel() =
-    Text("VOL", color = LocalButtons.current.content.copy(alpha = 0.6f), fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.em)
-
-@Composable
-private fun ColumnScope.RockerHalf(key: RemoteKey, onKey: (RemoteKey) -> Unit) =
-    RockerButton(key, onKey, Modifier.weight(1f).fillMaxWidth())
-
-@Composable
-private fun RowScope.RockerHalf(key: RemoteKey, onKey: (RemoteKey) -> Unit) =
-    RockerButton(key, onKey, Modifier.weight(1f).fillMaxHeight())
-
-@Composable
-private fun RockerButton(key: RemoteKey, onKey: (RemoteKey) -> Unit, modifier: Modifier) {
-    val b = LocalButtons.current
+private fun PressArea(
+    key: RemoteKey,
+    onKey: (RemoteKey) -> Unit,
+    modifier: Modifier,
+    shape: androidx.compose.ui.graphics.Shape,
+    repeat: Boolean = false,
+    content: @Composable (down: Boolean) -> Unit,
+) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val send by rememberUpdatedState(onKey)
     var down by remember { mutableStateOf(false) }
     Box(
         modifier
-            .background(if (down) b.content.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
+            .clip(shape)
             .semantics { role = Role.Button; contentDescription = key.label(); onClick { send(key); true } }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()
                     down = true
-                    val repeat = press(scope, view, repeat = true) { send(key) }
+                    val job = press(scope, view, repeat) { send(key) }
                     waitForUpOrCancellation()
-                    repeat.cancel()
+                    job.cancel()
                     down = false
                 }
             },
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(key.icon()!!), null, Modifier.size(28.dp), tint = b.content) }
+    ) { content(down) }
 }
-
-// ---- Press behaviour ----
 
 /** Fires once with a buzz; with [repeat], keeps firing while held (400 ms, then every 110 ms). */
 private fun press(scope: CoroutineScope, view: View, repeat: Boolean, fire: () -> Unit): Job {

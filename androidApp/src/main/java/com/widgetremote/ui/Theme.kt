@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -101,9 +102,9 @@ fun GradientSurface(
 /** The pill button: optional icon, then the label. */
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, enabled: Boolean = true) {
-    GradientSurface(onClick, RoundedCornerShape(50), modifier, enabled) {
+    GradientSurface(onClick, RoundedCornerShape(50), modifier.height(52.dp), enabled) {
         Row(
-            Modifier.padding(start = if (icon != null) 19.dp else 24.dp, end = 24.dp, top = 13.dp, bottom = 13.dp),
+            Modifier.padding(start = if (icon != null) 19.dp else 24.dp, end = 24.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
             if (icon != null) { Icon(painterResource(icon), null, Modifier.size(22.dp)); Spacer(Modifier.size(8.dp)) }

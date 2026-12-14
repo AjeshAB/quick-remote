@@ -138,5 +138,6 @@ Use no network library in v1: plain `DatagramSocket` behind `UdpLink`.
 - [x] Phase 0 scaffold
 - [x] Phase 1 protocol (JioMessages + tests)
 - [x] Phase 2–3 transport, store, JioProtocol, RemoteController (12 tests against a fake box)
-- [x] Phase 4–5 code: Compose screens, Glance widget, pin-widget button (builds; **not yet tried on a phone**)
-- [ ] Phase 4–5 on-device check, Phase 6 polish
+- [x] Phase 4–5 Compose screens, Glance widget, pin-widget button
+- [x] On-device check (2026-12-14, S23 Ultra + Jio JMSD200A): scan, pairing, in-app buttons and widget with the app closed all work
+- [ ] Phase 6 polish: app icon, nicer UI, error texts, release build

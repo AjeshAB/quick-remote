@@ -17,6 +17,8 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -54,119 +56,131 @@ import com.widgetremote.ui.icon
 import com.widgetremote.ui.label
 
 /**
- * The home screen remote: status row with Power, a ring D-pad with OK, a volume rocker, and Back / Home /
- * Play‑pause / Mute. Each key starts [KeyService], which sends it over Wi‑Fi, so it works with the app closed.
+ * The home screen remote on a 4-column grid (each key a circle 25% of the width): status row with Power, a ring
+ * D-pad with OK, a volume rocker, and Back / Home / Play‑pause / Mute. Each key starts [KeyService], which sends it over Wi‑Fi, so it works with the app closed.
  * The status shows when the phone is off Wi‑Fi (kept current by [WifiWatch]). With no box saved, a tap opens the app.
  */
 class RemoteWidget : GlanceAppWidget() {
+    // Exact: draw for the widget's real size, so the keys grow with it instead of leaving empty space.
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val box = AndroidBoxStore(context).load()
         val wifi = WifiWatch.connected(context)
         provideContent { Content(box, wifi) }
     }
 
+    /**
+     * A 4-column grid: every key is a circle in a cell 25% of the width. Rows: status + Power, the D-pad (3 x 3
+     * cells) beside the volume rocker (1 x 3), then Back / Home / Play‑pause / Mute. Five rows tall in all.
+     */
     @Composable
     private fun Content(box: SavedBox?, wifi: Boolean) {
         val context = LocalContext.current
+        val size = LocalSize.current
+        val cell = minOf((size.width - PAD * 2) / 4, (size.height - PAD * 2) / 5)
+        val key = cell * 0.84f
         val openApp = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
-        val tap = { key: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, key), isForegroundService = true) }
+        val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k), isForegroundService = true) }
 
         Column(
-            GlanceModifier.fillMaxSize().background(BACKGROUND).cornerRadius(28.dp).padding(12.dp),
+            GlanceModifier.fillMaxSize().background(BACKGROUND).cornerRadius(28.dp).padding(PAD),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Status, and Power at the top right like a real remote.
             val (dot, status, statusTap) = when {
                 box == null -> Triple(GREY, "Not set up · tap to connect", openApp)
                 !wifi -> Triple(RED, "Wi‑Fi off · disconnected", startActivityIntent(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
                 else -> Triple(GREEN, "Jio box · ${box.ip}", openApp)
             }
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(GlanceModifier.defaultWeight().clickable(statusTap), verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.width(cell * 4).height(cell), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.width(cell * 3).clickable(statusTap).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(GlanceModifier.size(8.dp).cornerRadius(4.dp).background(dot)) {}
                     Spacer(GlanceModifier.width(6.dp))
                     Text(status, style = TextStyle(color = if (box != null && !wifi) RED else MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                 }
-                Key(RemoteKey.POWER, tap, 36.dp, 18.dp)
+                Cell(cell) { Key(RemoteKey.POWER, tap, key) }
             }
-            Spacer(GlanceModifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DPad(tap)
-                Spacer(GlanceModifier.width(12.dp))
-                Rocker(tap)
+                DPad(tap, cell)
+                Box(GlanceModifier.width(cell).height(cell * 3), contentAlignment = Alignment.Center) { Rocker(tap, key, cell * 3 * 0.94f) }
             }
-            Spacer(GlanceModifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.PLAY_PAUSE, RemoteKey.MUTE).forEachIndexed { i, key ->
-                    if (i > 0) Spacer(GlanceModifier.width(10.dp))
-                    Key(key, tap, 40.dp, 20.dp)
+                for (k in listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.PLAY_PAUSE, RemoteKey.MUTE)) Cell(cell) { Key(k, tap, key) }
+            }
+        }
+    }
+
+    /** One grid cell, its content centred. */
+    @Composable
+    private fun Cell(cell: Dp, content: @Composable () -> Unit) =
+        Box(GlanceModifier.size(cell), contentAlignment = Alignment.Center) { content() }
+
+    /** A ring 3 cells wide: chevrons in the edge cells, a grooved OK in the centre cell. */
+    @Composable
+    private fun DPad(tap: (RemoteKey) -> Action, cell: Dp) {
+        val ring = cell * 3 * 0.94f
+        Box(GlanceModifier.size(cell * 3), contentAlignment = Alignment.Center) {
+            Box(GlanceModifier.size(ring).background(ImageProvider(R.drawable.widget_key)).cornerRadius(ring / 2), contentAlignment = Alignment.Center) {
+                val part = ring / 3
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Arrow(RemoteKey.UP, tap, part)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Arrow(RemoteKey.LEFT, tap, part)
+                        val ok = part * 1.1f
+                        Box(
+                            GlanceModifier.size(ok).background(ImageProvider(R.drawable.widget_ok)).cornerRadius(ok / 2).clickable(tap(RemoteKey.OK)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("OK", style = TextStyle(color = CONTENT, fontWeight = FontWeight.Bold, fontSize = (ok.value * 0.27f).sp)) }
+                        Arrow(RemoteKey.RIGHT, tap, part)
+                    }
+                    Arrow(RemoteKey.DOWN, tap, part)
                 }
             }
         }
     }
 
-    /** A ring with four chevrons around a grooved OK button. */
     @Composable
-    private fun DPad(tap: (RemoteKey) -> Action) {
-        Box(
-            GlanceModifier.size(140.dp).background(ImageProvider(R.drawable.widget_key)).cornerRadius(70.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Arrow(RemoteKey.UP, tap)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Arrow(RemoteKey.LEFT, tap)
-                    Box(
-                        GlanceModifier.size(56.dp).background(ImageProvider(R.drawable.widget_ok)).cornerRadius(28.dp).clickable(tap(RemoteKey.OK)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("OK", style = TextStyle(color = CONTENT, fontWeight = FontWeight.Bold, fontSize = 15.sp)) }
-                    Arrow(RemoteKey.RIGHT, tap)
-                }
-                Arrow(RemoteKey.DOWN, tap)
-            }
+    private fun Arrow(key: RemoteKey, tap: (RemoteKey) -> Action, part: Dp) {
+        Box(GlanceModifier.size(part).cornerRadius(part / 2).clickable(tap(key)), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(part * 0.6f), colorFilter = ColorFilter.tint(CONTENT))
         }
     }
 
+    /** Volume rocker one key wide: + on top, − below. */
     @Composable
-    private fun Arrow(key: RemoteKey, tap: (RemoteKey) -> Action) {
-        Box(GlanceModifier.size(42.dp).cornerRadius(21.dp).clickable(tap(key)), contentAlignment = Alignment.Center) {
-            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(28.dp), colorFilter = ColorFilter.tint(CONTENT))
-        }
-    }
-
-    /** Volume rocker: + on top, − below. */
-    @Composable
-    private fun Rocker(tap: (RemoteKey) -> Action) {
+    private fun Rocker(tap: (RemoteKey) -> Action, width: Dp, height: Dp) {
         Column(
-            GlanceModifier.width(44.dp).height(140.dp).background(ImageProvider(R.drawable.widget_rocker)).cornerRadius(22.dp),
+            GlanceModifier.width(width).height(height).background(ImageProvider(R.drawable.widget_rocker)).cornerRadius(width / 2),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            RockerEnd(RemoteKey.VOL_UP, tap)
+            RockerEnd(RemoteKey.VOL_UP, tap, width, height * 0.42f)
             Text("VOL", style = TextStyle(color = CONTENT, fontSize = 9.sp, fontWeight = FontWeight.Medium))
-            RockerEnd(RemoteKey.VOL_DOWN, tap)
+            RockerEnd(RemoteKey.VOL_DOWN, tap, width, height * 0.42f)
         }
     }
 
     @Composable
-    private fun RockerEnd(key: RemoteKey, tap: (RemoteKey) -> Action) {
-        Box(GlanceModifier.width(44.dp).height(62.dp).clickable(tap(key)), contentAlignment = Alignment.Center) {
-            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(22.dp), colorFilter = ColorFilter.tint(CONTENT))
+    private fun RockerEnd(key: RemoteKey, tap: (RemoteKey) -> Action, width: Dp, height: Dp) {
+        Box(GlanceModifier.width(width).height(height).clickable(tap(key)), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(width * 0.5f), colorFilter = ColorFilter.tint(CONTENT))
         }
     }
 
-    /** A round gradient key: black with white icons by day, white with black at night. */
+    /** A round gradient key filling most of its cell. */
     @Composable
-    private fun Key(key: RemoteKey, tap: (RemoteKey) -> Action, size: Dp, icon: Dp) {
+    private fun Key(key: RemoteKey, tap: (RemoteKey) -> Action, size: Dp) {
         Box(
             GlanceModifier.size(size).background(ImageProvider(R.drawable.widget_key)).cornerRadius(size / 2).clickable(tap(key)),
             contentAlignment = Alignment.Center,
         ) {
-            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(icon), colorFilter = ColorFilter.tint(CONTENT))
+            Image(ImageProvider(key.icon()!!), key.label(), GlanceModifier.size(size * 0.5f), colorFilter = ColorFilter.tint(CONTENT))
         }
     }
 
     companion object {
+        private val PAD = 12.dp
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
 
         private val BACKGROUND = ColorProvider(day = Color.White, night = Color.Black)

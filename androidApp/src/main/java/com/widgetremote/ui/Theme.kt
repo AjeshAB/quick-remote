@@ -35,7 +35,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,13 +88,17 @@ fun GradientSurface(
     val b = LocalButtons.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val view = LocalView.current
     Box(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .shadow(if (pressed || !enabled) glow / 3 else glow, shape, clip = false, ambientColor = b.glow, spotColor = b.glow)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(b.top, b.bottom)))
-            .clickable(enabled = enabled, interactionSource = source, indication = ripple(color = b.content), onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = source, indication = ripple(color = b.content)) {
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides b.content) { content() }

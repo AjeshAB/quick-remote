@@ -92,12 +92,12 @@ fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> U
                 PillButton("Check again", controller::check)
             }
             if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
-            Spacer(Modifier.height(16.dp))
-            Remote(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) })
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PillButton("Add widget", onAddWidget, icon = R.drawable.ic_add)
-                if (state.box != null) PillButton("Forget box", controller::forget)
+            Spacer(Modifier.height(8.dp))
+            RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton("Add widget", onAddWidget, icon = R.drawable.ic_add)
+                    if (state.box != null) PillButton("Forget box", controller::forget)
+                }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -125,52 +125,6 @@ private fun StatusTitle(state: RemoteState) {
         Text(text, style = MaterialTheme.typography.titleMedium)
     }
 }
-
-// ---- Remote ----
-
-@Composable
-private fun Remote(onKey: (RemoteKey) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Key(RemoteKey.POWER, onKey)
-            Key(RemoteKey.MUTE, onKey)
-        }
-        DPad(onKey)
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Key(RemoteKey.BACK, onKey); Key(RemoteKey.HOME, onKey); Key(RemoteKey.PLAY_PAUSE, onKey)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            Key(RemoteKey.VOL_DOWN, onKey)
-            Text("Volume", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Key(RemoteKey.VOL_UP, onKey)
-        }
-    }
-}
-
-@Composable
-private fun DPad(onKey: (RemoteKey) -> Unit) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(260.dp)) {
-        Box {
-            Arrow(RemoteKey.UP, onKey, Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
-            Arrow(RemoteKey.DOWN, onKey, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
-            Arrow(RemoteKey.LEFT, onKey, Modifier.align(Alignment.CenterStart).padding(start = 6.dp))
-            Arrow(RemoteKey.RIGHT, onKey, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp))
-            GradientSurface({ onKey(RemoteKey.OK) }, CircleShape, Modifier.align(Alignment.Center).size(100.dp), glow = 16.dp) {
-                Text("OK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, letterSpacing = 0.05.em)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Arrow(key: RemoteKey, onKey: (RemoteKey) -> Unit, modifier: Modifier) {
-    IconButton(onClick = { onKey(key) }, modifier = modifier.size(72.dp)) {
-        Icon(painterResource(key.icon()!!), key.label(), Modifier.size(40.dp))
-    }
-}
-
-@Composable
-private fun Key(key: RemoteKey, onKey: (RemoteKey) -> Unit) = RoundKey(key.icon()!!, key.label(), onClick = { onKey(key) })
 
 // ---- Connect sheet ----
 

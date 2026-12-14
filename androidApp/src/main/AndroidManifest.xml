@@ -23,6 +23,8 @@
         </receiver>
 
         <!-- Widget keys: a short foreground service, so they get through Android 16's background network firewall. -->
+        <receiver android:name=".widget.WifiReceiver" android:exported="false" />
+        <service android:name=".widget.WidgetCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".widget.KeyService" android:exported="false" android:foregroundServiceType="shortService" />
     </application>
 </manifest>

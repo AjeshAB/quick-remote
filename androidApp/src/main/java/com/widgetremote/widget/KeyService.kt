@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.widgetremote.R
@@ -40,7 +41,11 @@ class KeyService : Service() {
         val key = intent?.getStringExtra(EXTRA_KEY)?.let { runCatching { RemoteKey.valueOf(it) }.getOrNull() }
         val store = AndroidBoxStore(this)
         val box = store.load()
-        if (key != null && box != null) {
+        val wifi = WifiWatch.connected(this)
+        if (wifi != lastWifi) { lastWifi = wifi; WifiWatch.refresh(this) } // the widget shows the change at once
+        if (!wifi) {
+            Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
+        } else if (key != null && box != null) {
             val message = JioMessages.key(store.clientName, box.code, key)
             sender.execute { send(box.ip, message) }
         }
@@ -94,6 +99,9 @@ class KeyService : Service() {
         private const val IDLE_MS = 4000L
         private const val RETRIES = 15
         private const val RETRY_GAP_MS = 100L
+
+        /** What the widget last showed, so a tap redraws it only when Wi‑Fi changed. */
+        @Volatile private var lastWifi: Boolean? = null
 
         /** The intent a widget key starts; the data URI keeps one PendingIntent per key. */
         fun intent(context: Context, key: RemoteKey): Intent =

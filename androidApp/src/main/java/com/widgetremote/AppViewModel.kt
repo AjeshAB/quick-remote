@@ -9,6 +9,7 @@ import com.widgetremote.remote.jio.JioMessages
 import com.widgetremote.remote.jio.JioProtocol
 import com.widgetremote.store.AndroidBoxStore
 import com.widgetremote.widget.RemoteWidget
+import com.widgetremote.widget.WifiWatch
 import kotlinx.coroutines.launch
 
 /** Wires the shared controller to Android: the UDP link, the saved box and the widget. */
@@ -23,6 +24,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope,
         onBoxChanged = { viewModelScope.launch { RemoteWidget.refresh(app) } },
     )
+
+    init {
+        WifiWatch.arm(app)
+        viewModelScope.launch { RemoteWidget.refresh(app) }
+    }
 
     override fun onCleared() = link.close()
 }

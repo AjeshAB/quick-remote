@@ -12,5 +12,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Home screen remote: sends keys over Wi‑Fi by itself, no running app needed. -->
+        <receiver android:name=".widget.RemoteWidgetReceiver" android:exported="true" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/remote_widget_info" />
+        </receiver>
     </application>
 </manifest>

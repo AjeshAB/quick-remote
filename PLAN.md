@@ -16,7 +16,7 @@ Reference project: AirMouse (`~/.codex/worktrees/airmouse-android-tv/airmouse/an
 **v1 (this plan)**
 - Android only. The project uses the KMP layout (`shared` + `androidApp`) with just the `androidTarget`, so iOS can be added later without moving code.
 - One protocol: the Jio set‑top box Wi‑Fi remote (UDP 4445). AirMouse already uses it on real boxes.
-- Find boxes on the LAN → pair with the code shown on the TV → save → send keys from the widget and from an in‑app remote.
+- Find boxes on the LAN → tap to pair (the box sends its own code back and the app confirms it; nothing to type) → save → send keys from the widget and from an in‑app remote.
 
 **Wi‑Fi only.** Nothing from AirMouse's Bluetooth side is used: no HID, no Bluetooth pairing (`JioPairing.kt`), no Bluetooth permissions. Only the Wi‑Fi part of `JioRemote.kt` is ported.
 
@@ -86,8 +86,8 @@ Use no network library in v1: plain `DatagramSocket` behind `UdpLink`.
 
 1. **Connect** (the start screen when nothing is saved)
    - "Scan" button, then a list of boxes found (IP, serial once known), and "Enter IP manually".
-   - Tap a box → sends `CONNECT` → **Code dialog**: "Enter the code shown on your TV" → `PAIRCODE`.
-   - On `CONNECTED`: save the box and go to Remote. On `mismatch`: "Wrong code, try again".
+   - Tap a box → `CONNECT` → the box replies `PAIR:<serial>:<code>` (the code flashes on the TV) → the app sends `PAIRCODE` with that code itself, like AirMouse/JioHome. No code dialog.
+   - On `CONNECTED`: save the box and go to Remote. On `mismatch`: "The box refused the pairing".
 2. **Remote** (the start screen when a box is saved)
    - Status line: "Connected · Jio box 192.168.1.54" / "Box not responding".
    - Buttons in a grid: D‑pad + OK, Back, Home, Vol−, Mute, Vol+, Play/Pause, Power. These use the same `send(key)` as the widget.
@@ -132,3 +132,11 @@ Use no network library in v1: plain `DatagramSocket` behind `UdpLink`.
 - Android only for now (KMP layout kept for a later iOS target).
 - Package `com.widgetremote`, app name WidgetRemote.
 - v1 target: Jio set‑top box over Wi‑Fi. Android TV / Google TV stays a later phase.
+
+## 10. Progress
+
+- [x] Phase 0 scaffold
+- [x] Phase 1 protocol (JioMessages + tests)
+- [x] Phase 2–3 transport, store, JioProtocol, RemoteController (12 tests against a fake box)
+- [x] Phase 4–5 code: Compose screens, Glance widget, pin-widget button (builds; **not yet tried on a phone**)
+- [ ] Phase 4–5 on-device check, Phase 6 polish

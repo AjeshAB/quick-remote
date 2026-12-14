@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">WidgetRemote</string>
+    <string name="widget_name">TV remote</string>
+    <string name="widget_description">D-pad, OK, Back, Home, volume and power for your Jio box over Wi‑Fi</string>
 </resources>

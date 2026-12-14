@@ -17,24 +17,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -54,8 +50,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.widgetremote.R
 import com.widgetremote.app.BoxStatus
 import com.widgetremote.app.RemoteController
@@ -81,8 +77,8 @@ fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> U
             TopAppBar(
                 title = { StatusTitle(state) },
                 actions = {
-                    IconButton(onClick = { sheet = true }) {
-                        Icon(painterResource(R.drawable.ic_add), contentDescription = "Connect a box")
+                    Box(Modifier.padding(end = 12.dp)) {
+                        RoundKey(R.drawable.ic_add, "Connect a box", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
                     }
                 },
             )
@@ -93,15 +89,15 @@ fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> U
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (state.status == BoxStatus.OFFLINE) {
-                OutlinedButton(onClick = controller::check) { Text("Box not answering · check again") }
+                PillButton("Check again", controller::check)
             }
             if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
             Spacer(Modifier.height(16.dp))
             Remote(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) })
             Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onAddWidget) { Text("Add widget") }
-                if (state.box != null) TextButton(onClick = controller::forget) { Text("Forget box") }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton("Add widget", onAddWidget, icon = R.drawable.ic_add)
+                if (state.box != null) PillButton("Forget box", controller::forget)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -136,7 +132,7 @@ private fun StatusTitle(state: RemoteState) {
 private fun Remote(onKey: (RemoteKey) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Key(RemoteKey.POWER, onKey, container = MaterialTheme.colorScheme.errorContainer)
+            Key(RemoteKey.POWER, onKey)
             Key(RemoteKey.MUTE, onKey)
         }
         DPad(onKey)
@@ -159,11 +155,9 @@ private fun DPad(onKey: (RemoteKey) -> Unit) {
             Arrow(RemoteKey.DOWN, onKey, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
             Arrow(RemoteKey.LEFT, onKey, Modifier.align(Alignment.CenterStart).padding(start = 6.dp))
             Arrow(RemoteKey.RIGHT, onKey, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp))
-            FilledIconButton(
-                onClick = { onKey(RemoteKey.OK) },
-                modifier = Modifier.align(Alignment.Center).size(100.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
-            ) { Text("OK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            GradientSurface({ onKey(RemoteKey.OK) }, CircleShape, Modifier.align(Alignment.Center).size(100.dp), glow = 16.dp) {
+                Text("OK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, letterSpacing = 0.05.em)
+            }
         }
     }
 }
@@ -176,13 +170,7 @@ private fun Arrow(key: RemoteKey, onKey: (RemoteKey) -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun Key(key: RemoteKey, onKey: (RemoteKey) -> Unit, size: Dp = 64.dp, container: Color = MaterialTheme.colorScheme.secondaryContainer) {
-    FilledIconButton(
-        onClick = { onKey(key) },
-        modifier = Modifier.size(size),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = container),
-    ) { Icon(painterResource(key.icon()!!), key.label(), Modifier.size(28.dp)) }
-}
+private fun Key(key: RemoteKey, onKey: (RemoteKey) -> Unit) = RoundKey(key.icon()!!, key.label(), onClick = { onKey(key) })
 
 // ---- Connect sheet ----
 
@@ -217,15 +205,16 @@ private fun DiscoverTab(state: RemoteState, c: RemoteController) {
     for (ip in state.found) {
         val current = ip == state.box?.ip
         ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = { Text("Jio set-top box") },
             supportingContent = { Text(if (current) "$ip · connected" else ip) },
             leadingContent = { Icon(painterResource(R.drawable.ic_tv), null) },
             trailingContent = {
-                if (!current) Button(onClick = { c.pair(ip) }, enabled = state.pairingIp == null) { Text("Pair") }
+                if (!current) PillButton("Pair", { c.pair(ip) }, enabled = state.pairingIp == null)
             },
         )
     }
-    if (!state.scanning) OutlinedButton(onClick = c::scan, enabled = state.pairingIp == null) { Text("Scan again") }
+    if (!state.scanning) PillButton("Scan again", c::scan, enabled = state.pairingIp == null)
 }
 
 @Composable
@@ -238,5 +227,5 @@ private fun IpTab(state: RemoteState, c: RemoteController) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { c.pair(ip) }),
     )
-    Button(onClick = { c.pair(ip) }, enabled = state.pairingIp == null && ip.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Pair") }
+    PillButton("Pair", { c.pair(ip) }, Modifier.fillMaxWidth(), enabled = state.pairingIp == null && ip.isNotBlank())
 }

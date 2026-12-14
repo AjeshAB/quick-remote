@@ -41,6 +41,9 @@ import androidx.glance.layout.width
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.widgetremote.MainActivity
+import com.widgetremote.R
+import androidx.compose.ui.graphics.Color
+import androidx.glance.color.ColorProvider
 import com.widgetremote.net.UdpOnce
 import com.widgetremote.remote.RemoteKey
 import com.widgetremote.remote.jio.JioMessages
@@ -63,14 +66,14 @@ class RemoteWidget : GlanceAppWidget() {
     private fun Content(box: SavedBox?) {
         val open = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
         Column(
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(8.dp),
+            GlanceModifier.fillMaxSize().background(BACKGROUND).cornerRadius(24.dp).padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (box == null) "Not connected · tap to set up" else "Jio box · ${box.ip}",
                 GlanceModifier.clickable(open).padding(bottom = 4.dp),
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                style = TextStyle(color = MUTED, fontSize = 12.sp),
                 maxLines = 1,
             )
             val tap = { key: RemoteKey -> if (box == null) open else press(key) }
@@ -91,33 +94,26 @@ class RemoteWidget : GlanceAppWidget() {
         }
     }
 
-    /** A round key: OK is the primary colour with text, the rest an icon on a tonal circle. */
+    /** A round key in the app's gradient style: black with white icons by day, white with black at night. */
     @Composable
     private fun KeyButton(key: RemoteKey, action: Action) {
-        val ok = key == RemoteKey.OK
-        val bg = when {
-            ok -> GlanceTheme.colors.primary
-            key == RemoteKey.POWER -> GlanceTheme.colors.errorContainer
-            else -> GlanceTheme.colors.secondaryContainer
-        }
-        val fg = when {
-            ok -> GlanceTheme.colors.onPrimary
-            key == RemoteKey.POWER -> GlanceTheme.colors.onErrorContainer
-            else -> GlanceTheme.colors.onSecondaryContainer
-        }
         Box(
-            GlanceModifier.size(48.dp).cornerRadius(24.dp).background(bg).clickable(action),
+            GlanceModifier.size(48.dp).background(ImageProvider(R.drawable.widget_key)).cornerRadius(24.dp).clickable(action),
             contentAlignment = Alignment.Center,
         ) {
             val icon = key.icon()
-            if (icon == null) Text(key.label(), style = TextStyle(color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp))
-            else Image(ImageProvider(icon), key.label(), GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(fg))
+            if (icon == null) Text(key.label(), style = TextStyle(color = KEY_CONTENT, fontWeight = FontWeight.Bold, fontSize = 14.sp))
+            else Image(ImageProvider(icon), key.label(), GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(KEY_CONTENT))
         }
     }
 
     companion object {
         internal val KEY = ActionParameters.Key<String>("key")
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
+
+        private val BACKGROUND = ColorProvider(day = Color.White, night = Color.Black)
+        private val MUTED = ColorProvider(day = Color(0xFF5E5E5E), night = Color(0xFFB0B0B0))
+        private val KEY_CONTENT = ColorProvider(day = Color.White, night = Color.Black)
 
         private fun press(key: RemoteKey) = actionRunCallback<SendKey>(actionParametersOf(KEY to key.name))
 

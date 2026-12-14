@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,11 +26,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -77,29 +78,41 @@ fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> U
             TopAppBar(
                 title = { StatusTitle(state) },
                 actions = {
-                    Box(Modifier.padding(end = 12.dp)) {
-                        RoundKey(R.drawable.ic_add, "Connect a box", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
+                    Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp)
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(20.dp)) {
+                                DropdownMenuItem(
+                                    text = { Text("Add widget") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_widgets), null) },
+                                    onClick = { menu = false; onAddWidget() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Forget box") },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                                    enabled = state.box != null,
+                                    onClick = { menu = false; controller.forget() },
+                                )
+                            }
+                        }
                     }
                 },
             )
         },
     ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (state.status == BoxStatus.OFFLINE) {
-                PillButton("Check again", controller::check)
+        // The controls sit in the middle of the screen; they scroll only when the screen is too short.
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (state.status == BoxStatus.OFFLINE) PillButton("Check again", controller::check)
+                if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) })
             }
-            if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
-            Spacer(Modifier.height(8.dp))
-            RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton("Add widget", onAddWidget, icon = R.drawable.ic_add)
-                    if (state.box != null) PillButton("Forget box", controller::forget)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
     }
 
@@ -132,12 +145,9 @@ private fun StatusTitle(state: RemoteState) {
 private fun ConnectSheet(state: RemoteState, c: RemoteController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(bottom = 24.dp)) {
-        Text("Connect a Jio box", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+        Text("Connect to TV", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(12.dp))
-        TabRow(selectedTabIndex = tab) {
-            Tab(tab == 0, onClick = { tab = 0 }, text = { Text("Discover") })
-            Tab(tab == 1, onClick = { tab = 1 }, text = { Text("Enter IP") })
-        }
+        ToggleTabs(listOf("Discover", "Enter IP"), tab, { tab = it }, Modifier.padding(horizontal = 24.dp))
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) DiscoverTab(state, c) else IpTab(state, c)
             if (state.pairingIp != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -33,6 +33,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -56,8 +57,8 @@ import com.widgetremote.ui.icon
 import com.widgetremote.ui.label
 
 /**
- * The home screen remote on a 4-column grid (each key a circle 25% of the width): status row with Power, a ring
- * D-pad with OK, a volume rocker, and Back / Home / Play‑pause / Mute. Each key starts [KeyService], which sends it over Wi‑Fi, so it works with the app closed.
+ * The home screen remote. Its layout follows the widget's size (see [Content]): keys are circles filling a grid
+ * cell, a ring D-pad with OK, and a volume rocker. Each key starts [KeyService], which sends it over Wi‑Fi, so it works with the app closed.
  * The status shows when the phone is off Wi‑Fi (kept current by [WifiWatch]). With no box saved, a tap opens the app.
  */
 class RemoteWidget : GlanceAppWidget() {
@@ -71,43 +72,77 @@ class RemoteWidget : GlanceAppWidget() {
     }
 
     /**
-     * A 4-column grid: every key is a circle in a cell 25% of the width. Rows: status + Power, the D-pad (3 x 3
-     * cells) beside the volume rocker (1 x 3), then Back / Home / Play‑pause / Mute. Five rows tall in all.
+     * Picks the layout that gives the biggest keys for the widget's shape (each key a circle filling its cell):
+     *  - tall:  4 columns x 5 rows: status + Power, D-pad (3x3) + volume rocker, Back / Home / Play / Mute
+     *  - wide:  5 columns x 3 rows under a status strip with Mute + Power: D-pad, rocker, Back / Home / Play
+     *  - small: the D-pad alone under a status strip with Power
      */
     @Composable
     private fun Content(box: SavedBox?, wifi: Boolean) {
         val context = LocalContext.current
         val size = LocalSize.current
-        val cell = minOf((size.width - PAD * 2) / 4, (size.height - PAD * 2) / 5)
-        val key = cell * 0.84f
+        val w = size.width - PAD * 2
+        val h = size.height - PAD * 2
+        val tall = minOf(w / 4, h / 5)
+        val wide = minOf(w / 5, h / 3.7f)
+        val small = minOf(w / 3, h / 3.7f)
         val openApp = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
         val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k), isForegroundService = true) }
+        val status = status(box, wifi, openApp)
 
         Column(
             GlanceModifier.fillMaxSize().background(BACKGROUND).cornerRadius(28.dp).padding(PAD),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val (dot, status, statusTap) = when {
-                box == null -> Triple(GREY, "Not set up · tap to connect", openApp)
-                !wifi -> Triple(RED, "Wi‑Fi off · disconnected", startActivityIntent(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
-                else -> Triple(GREEN, "Jio box · ${box.ip}", openApp)
-            }
-            Row(GlanceModifier.width(cell * 4).height(cell), verticalAlignment = Alignment.CenterVertically) {
-                Row(GlanceModifier.width(cell * 3).clickable(statusTap).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(GlanceModifier.size(8.dp).cornerRadius(4.dp).background(dot)) {}
-                    Spacer(GlanceModifier.width(6.dp))
-                    Text(status, style = TextStyle(color = if (box != null && !wifi) RED else MUTED, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            when {
+                maxOf(tall, wide) < MIN_CELL -> {
+                    Strip(status, small * 3, small * 0.7f, tap, RemoteKey.POWER)
+                    DPad(tap, small)
                 }
-                Cell(cell) { Key(RemoteKey.POWER, tap, key) }
+                wide > tall -> {
+                    Strip(status, wide * 5, wide * 0.7f, tap, RemoteKey.MUTE, RemoteKey.POWER)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DPad(tap, wide)
+                        Box(GlanceModifier.width(wide).height(wide * 3), contentAlignment = Alignment.Center) { Rocker(tap, wide * 0.84f, wide * 3 * 0.94f) }
+                        Column {
+                            for (k in listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.PLAY_PAUSE)) Cell(wide) { Key(k, tap, wide * 0.84f) }
+                        }
+                    }
+                }
+                else -> {
+                    Strip(status, tall * 4, tall, tap, RemoteKey.POWER)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DPad(tap, tall)
+                        Box(GlanceModifier.width(tall).height(tall * 3), contentAlignment = Alignment.Center) { Rocker(tap, tall * 0.84f, tall * 3 * 0.94f) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        for (k in listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.PLAY_PAUSE, RemoteKey.MUTE)) Cell(tall) { Key(k, tap, tall * 0.84f) }
+                    }
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DPad(tap, cell)
-                Box(GlanceModifier.width(cell).height(cell * 3), contentAlignment = Alignment.Center) { Rocker(tap, key, cell * 3 * 0.94f) }
+        }
+    }
+
+    private class Status(val dot: ColorProvider, val text: String, val color: ColorProvider, val action: Action)
+
+    private fun status(box: SavedBox?, wifi: Boolean, openApp: Action) = when {
+        box == null -> Status(GREY, "Not set up · tap to connect", MUTED, openApp)
+        !wifi -> Status(RED, "Wi‑Fi off · disconnected", RED,
+            startActivityIntent(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
+        else -> Status(GREEN, "Jio box · ${box.ip}", MUTED, openApp)
+    }
+
+    /** The status line, with [keys] as round buttons at its right end, each a square [height] wide. */
+    @Composable
+    private fun Strip(status: Status, width: Dp, height: Dp, tap: (RemoteKey) -> Action, vararg keys: RemoteKey) {
+        Row(GlanceModifier.width(width).height(height), verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.width(width - height * keys.size).clickable(status.action).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(GlanceModifier.size(8.dp).cornerRadius(4.dp).background(status.dot)) {}
+                Spacer(GlanceModifier.width(6.dp))
+                Text(status.text, style = TextStyle(color = status.color, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                for (k in listOf(RemoteKey.BACK, RemoteKey.HOME, RemoteKey.PLAY_PAUSE, RemoteKey.MUTE)) Cell(cell) { Key(k, tap, key) }
-            }
+            for (k in keys) Cell(height) { Key(k, tap, minOf(height * 0.84f, 44.dp)) }
         }
     }
 
@@ -181,6 +216,7 @@ class RemoteWidget : GlanceAppWidget() {
 
     companion object {
         private val PAD = 12.dp
+        private val MIN_CELL = 44.dp // below this, only the D-pad fits
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
 
         private val BACKGROUND = ColorProvider(day = Color.White, night = Color.Black)

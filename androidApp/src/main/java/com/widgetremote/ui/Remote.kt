@@ -68,11 +68,11 @@ import kotlin.math.min
 
 /** The remote, laid out for the screen: one column in portrait, D-pad in the middle in landscape. */
 @Composable
-fun RemoteLayout(onKey: (RemoteKey) -> Unit, footer: @Composable () -> Unit) {
+fun RemoteLayout(onKey: (RemoteKey) -> Unit) {
     val config = LocalConfiguration.current
     if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         // Keep everything on one screen: the D-pad takes the height left under the top bar.
-        val pad = min(config.screenHeightDp - 112, 300).coerceAtLeast(200).dp
+        val pad = min(config.screenHeightDp - 96, 300).coerceAtLeast(200).dp
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -83,7 +83,6 @@ fun RemoteLayout(onKey: (RemoteKey) -> Unit, footer: @Composable () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Key(RemoteKey.BACK, onKey); Key(RemoteKey.HOME, onKey); Key(RemoteKey.PLAY_PAUSE, onKey)
                 }
-                footer()
             }
             DPad(pad, onKey)
             VolumeRocker(vertical = true, onKey)
@@ -99,7 +98,6 @@ fun RemoteLayout(onKey: (RemoteKey) -> Unit, footer: @Composable () -> Unit) {
                 Key(RemoteKey.BACK, onKey); Key(RemoteKey.HOME, onKey); Key(RemoteKey.PLAY_PAUSE, onKey)
             }
             VolumeRocker(vertical = false, onKey)
-            footer()
         }
     }
 }

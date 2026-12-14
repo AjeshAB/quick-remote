@@ -8,6 +8,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -123,4 +125,31 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, iconSize: Dp = 28.dp) {
     GradientSurface(onClick, CircleShape, Modifier.size(size)) { Icon(painterResource(icon), label, Modifier.size(iconSize)) }
+}
+
+/** Rounded segmented tabs, like a toggle: the chosen one is a gradient pill inside a soft track. */
+@Composable
+fun ToggleTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val b = LocalButtons.current
+    Row(
+        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).fillMaxHeight()
+                    .then(if (on) Modifier.shadow(6.dp, RoundedCornerShape(50), ambientColor = b.glow, spotColor = b.glow) else Modifier)
+                    .clip(RoundedCornerShape(50))
+                    .then(if (on) Modifier.background(Brush.verticalGradient(listOf(b.top, b.bottom))) else Modifier)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, fontWeight = FontWeight.Medium, letterSpacing = 0.05.em,
+                    color = if (on) b.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }

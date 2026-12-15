@@ -7,8 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A push to main publishes a GitHub release when the app's versionName (androidApp/build.gradle.kts) has no
+# release yet: bump versionName (and versionCode) to ship the next one. Other pushes and pull requests only build.
 permissions:
-  contents: write # attach the APK to a GitHub release on version tags
+  contents: write # create the release and its tag
 
 concurrency:
   group: build-${{ github.ref }}
@@ -20,6 +22,23 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' androidApp/build.gradle.kts)
+          test -n "$version" || { echo "versionName not found"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+              echo "v$version is already released: build only"
+            else
+              release=true; echo "v$version is new: will be released"
+            fi
+          fi
+          if [ "$GITHUB_REF" = "refs/tags/v$version" ]; then release=true; fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
         with:
@@ -42,14 +61,18 @@ jobs:
       - name: Unit tests
         run: ./gradlew :shared:testDebugUnitTest --stacktrace
 
-      # Signs with your release key when these repository secrets are set:
-      #   RELEASE_KEYSTORE_BASE64 (base64 of the .jks), RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD.
-      # Without them the APK is signed with a throwaway debug key: fine for testing, not for updates of a released app.
+      # Signs with the release key from these repository secrets: RELEASE_KEYSTORE_BASE64 (base64 of the .jks),
+      # RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD. Without them (pull requests from forks)
+      # the APK gets a throwaway debug key, and nothing is released.
       - name: Release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        if: ${{ env.KEYSTORE_BASE64 != '' }}
+          RELEASE: ${{ steps.version.outputs.release }}
         run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$RELEASE" = "true" ]; then echo "::error::Release signing secrets are missing"; exit 1; fi
+            echo "No release key: debug-signed build"; exit 0
+          fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "WR_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
@@ -61,7 +84,7 @@ jobs:
         run: |
           ./gradlew :androidApp:assembleRelease --stacktrace
           mkdir -p dist
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/QuickRemote-${GITHUB_REF_NAME//\//-}.apk"
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/QuickRemote-v${{ steps.version.outputs.version }}.apk"
           ls -l dist
           echo "### APK size: $(du -h dist/*.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -79,8 +102,12 @@ jobs:
           path: shared/build/reports/tests/
 
       - name: GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Quick Remote v${{ steps.version.outputs.version }}
           files: dist/*.apk
           generate_release_notes: true
+          make_latest: true

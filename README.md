@@ -65,12 +65,17 @@ Needs JDK 17 and the Android SDK (compileSdk 36).
 The release build is signed with your key when `WR_KEYSTORE`, `WR_KEYSTORE_PASSWORD`, `WR_KEY_ALIAS` and
 `WR_KEY_PASSWORD` are set (as environment variables or Gradle properties). Without them it uses the debug key.
 
-### CI
+### CI and releases
 
-[`.github/workflows/build.yml`](.github/workflows/build.yml) runs the tests and builds the release APK on every
-push and pull request, and uploads the APK as an artifact. Pushing a tag such as `v0.1.0` also attaches the APK to a
-GitHub release. To sign CI builds with your release key, add these repository secrets: `RELEASE_KEYSTORE_BASE64`
-(the keystore, base64-encoded), `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
+[`.github/workflows/build.yml`](.github/workflows/build.yml) runs the tests and builds the signed release APK on
+every push and pull request, and uploads it as an artifact.
+
+**Releasing is automatic:** a push to `main` publishes a GitHub release when the app's `versionName` in
+[`androidApp/build.gradle.kts`](androidApp/build.gradle.kts) has no release yet. To ship a new version, raise
+`versionName` and `versionCode` and push. Pushes with an already released version only build.
+
+CI signs with the release key from the repository secrets `RELEASE_KEYSTORE_BASE64` (the keystore, base64-encoded),
+`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Without them nothing is released.
 
 ## How it works
 

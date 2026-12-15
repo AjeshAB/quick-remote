@@ -4,9 +4,15 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +59,7 @@ import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
 import com.widgetremote.store.AndroidBoxStore
 import com.widgetremote.store.SavedBox
+import com.widgetremote.ui.continuousRoundRect
 import com.widgetremote.ui.label
 
 /**
@@ -119,14 +126,40 @@ class RemoteWidget : GlanceAppWidget() {
         }
     }
 
-    /** The silver body: fills the widget edge to edge, keys centred in it. */
+    /**
+     * The silver body: fills the widget edge to edge, keys centred in it. Widgets can only clip plain round corners,
+     * so the body is drawn as an image at the widget's size with continuous corners, concentric with the keys
+     * nearest them (radius 0.41c, 0.19c in from the edge).
+     */
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
+        val context = LocalContext.current
+        val size = LocalSize.current
+        val body = remember(size, c) { bodyImage(context, size.width, size.height, c * 0.6f) }
         Column(
-            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.wr_body)).cornerRadius(CORNER).padding(c * INSET),
+            GlanceModifier.fillMaxSize().background(ImageProvider(body)).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
+    }
+
+    /** Brushed silver with a fine edge, in a continuous-corner outline. */
+    private fun bodyImage(context: Context, width: Dp, height: Dp, radius: Dp): Bitmap {
+        val d = context.resources.displayMetrics.density
+        val w = (width.value * d).toInt().coerceAtLeast(1)
+        val h = (height.value * d).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val inset = d / 2 // keep the 1dp edge inside the image
+        val path = continuousRoundRect(w - 2 * inset, h - 2 * inset, radius.value * d).apply { offset(inset, inset) }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
+                intArrayOf(0xFFF4F4F5.toInt(), 0xFFD9DADC.toInt(), 0xFFA9AAAE.toInt()), null, Shader.TileMode.CLAMP)
+        }
+        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = 0x33000000 }
+        canvas.drawPath(path, fill)
+        canvas.drawPath(path, edge)
+        return bitmap
     }
 
     /** Back | Home, Play | volume, Mute | volume: two columns, three rows. */
@@ -239,7 +272,6 @@ class RemoteWidget : GlanceAppWidget() {
 
     companion object {
         private const val INSET = 0.1f // inner margin, in key cells
-        private val CORNER = 12.dp     // the remote body's corners
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
         private val INK = ColorProvider(Color(0xFF3A3A3C))

@@ -137,7 +137,9 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
 
 @Composable
 private fun Body(c: Dp, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    // Concentric with what sits nearest the corners (round keys and the volume pill, radius 0.41c, 0.31c in from
+    // the edge): outer radius = inner radius + gap, the way Apple nests rounded shapes.
+    val shape = ContinuousShape(c * 0.72f)
     Column(
         Modifier.shadow(24.dp, shape).clip(shape).background(SILVER).border(1.dp, Color(0x33000000), shape).padding(c * 0.22f),
         horizontalAlignment = Alignment.CenterHorizontally,

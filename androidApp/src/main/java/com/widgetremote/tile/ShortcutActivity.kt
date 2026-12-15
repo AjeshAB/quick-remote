@@ -31,7 +31,7 @@ class ShortcutActivity : Activity() {
     companion object {
         private const val QUICK_REMOTE = "com.widgetremote.QuickRemote"
 
-        /** The "Quick Remote" app-list entry, for gestures that open an app (side button double press, back tap). */
+        /** The "Mini Remote" app-list entry, for gestures that open an app (side button double press, back tap). */
         fun quickRemoteShown(context: Context) = context.packageManager.getComponentEnabledSetting(ComponentName(context.packageName, QUICK_REMOTE)) ==
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 

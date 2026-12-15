@@ -63,7 +63,7 @@
         <!-- App shortcuts that send a key run here, with no screen. -->
         <activity android:name=".tile.ShortcutActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
-        <!-- "Quick Remote" in the app list (off until turned on in Settings): opens the mini remote, so gestures
+        <!-- "Mini Remote" in the app list (off until turned on in Settings): opens the mini remote, so gestures
              that open an app (side button double press, back tap) can open it. -->
         <activity-alias android:name="com.widgetremote.QuickRemote" android:targetActivity=".tile.MiniRemoteActivity"
             android:label="@string/quick_remote" android:icon="@drawable/ic_quick_remote" android:exported="true" android:enabled="false">

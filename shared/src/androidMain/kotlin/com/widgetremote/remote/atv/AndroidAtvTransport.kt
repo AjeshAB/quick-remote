@@ -42,7 +42,7 @@ import kotlin.coroutines.resume
 class AndroidAtvTransport(context: Context) : AtvTransport {
     private val app = context.applicationContext
 
-    override val clientName: String = "WidgetRemote · ${Build.MODEL}"
+    override val clientName: String = "Quick Remote · ${Build.MODEL}"
 
     override val clientKey: RsaPublicKey get() = (certificate().publicKey as RSAPublicKey).toKey()
 

@@ -27,8 +27,8 @@ data class AtvState(
  */
 class AtvSession(
     private val link: AtvLink,
-    private val model: String = "WidgetRemote",
-    private val vendor: String = "WidgetRemote",
+    private val model: String = "Quick Remote",
+    private val vendor: String = "Quick Remote",
     private val packageName: String = "com.widgetremote",
     private val appVersion: String = "1",
 ) {

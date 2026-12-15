@@ -3,6 +3,9 @@ package com.widgetremote.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
@@ -77,6 +80,9 @@ class RemoteWidget : GlanceAppWidget() {
         // Read inside the content: each update() recomposes it, so the box, Wi‑Fi and pressed key stay current.
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
+            // Reading the version makes each refresh() recompose this content; without a state read here, Glance
+            // skips it and the widget keeps its old style, TV and Wi‑Fi until the next key press.
+            @Suppress("UNUSED_VARIABLE") val v = version.intValue
             // This widget's own Customize choices; its theme follows the app's unless set.
             val style = WidgetStyle.load(context, appWidgetId)
             val look = when (style.background) {
@@ -295,8 +301,14 @@ class RemoteWidget : GlanceAppWidget() {
         private val GREY = ColorProvider(Color(0xFF8E8E93))
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
 
-        /** Redraw every widget (after the saved TVs or the Wi‑Fi change). */
-        suspend fun refresh(context: Context) = RemoteWidget().updateAll(context)
+        /** Bumped by [refresh]; read by the content so it recomposes with what changed. */
+        private val version = mutableIntStateOf(0)
+
+        /** Redraw every widget (after the saved TVs, a widget's style, the theme or the Wi‑Fi change). */
+        suspend fun refresh(context: Context) {
+            withContext(Dispatchers.Main) { version.intValue++ }
+            RemoteWidget().updateAll(context)
+        }
 
         /** Ask the launcher to add the widget. */
         fun requestPin(context: Context) {
@@ -304,7 +316,7 @@ class RemoteWidget : GlanceAppWidget() {
             if (manager?.isRequestPinAppWidgetSupported == true) {
                 manager.requestPinAppWidget(ComponentName(context, RemoteWidgetReceiver::class.java), null, null)
             } else {
-                Toast.makeText(context, "Long-press the home screen → Widgets → WidgetRemote", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Long-press the home screen → Widgets → Quick Remote", Toast.LENGTH_LONG).show()
             }
         }
     }

@@ -231,7 +231,7 @@ private fun MoreSheet(
             }
         }
         Spacer(Modifier.height(24.dp))
-        SectionLabel("Quick Remote in app list")
+        SectionLabel("Mini Remote in app list")
         QuickRemoteToggle()
         Spacer(Modifier.height(20.dp))
         SectionLabel("Remote")
@@ -241,14 +241,14 @@ private fun MoreSheet(
         ToggleTabs(listOf("System", "Light", "Dark"), theme.ordinal, { onTheme(ThemeMode.entries[it]) })
         Spacer(Modifier.height(32.dp))
         Text(
-            "WidgetRemote ${appVersion()}", Modifier.align(Alignment.CenterHorizontally),
+            "Quick Remote ${appVersion()}", Modifier.align(Alignment.CenterHorizontally),
             style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.5f),
         )
     }
 }
 
 /**
- * Shows or hides the "Quick Remote" app-list entry. Gestures that open an app (One UI side button double press,
+ * Shows or hides the "Mini Remote" app-list entry. Gestures that open an app (One UI side button double press,
  * Pixel Quick Tap, back-tap tools) can then open the mini remote.
  */
 @Composable
@@ -257,7 +257,7 @@ private fun QuickRemoteToggle() {
     var shown by remember { mutableStateOf(ShortcutActivity.quickRemoteShown(context)) }
     ToggleTabs(listOf("Off", "On"), if (shown) 1 else 0, { shown = it == 1; ShortcutActivity.showQuickRemote(context, shown) })
     Text(
-        "Pick “Quick Remote” for a double press of the side button or a back double-tap to open the mini remote.",
+        "Pick “Mini Remote” for a double press of the side button or a back double-tap to open the mini remote.",
         Modifier.padding(start = 4.dp, top = 6.dp),
         style = MaterialTheme.typography.bodySmall, color = LocalRemote.current.ink.copy(alpha = 0.6f),
     )

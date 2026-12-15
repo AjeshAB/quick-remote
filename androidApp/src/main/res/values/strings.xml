@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">WidgetRemote</string>
+    <string name="app_name">Quick Remote</string>
     <string name="widget_name">TV remote</string>
-    <string name="widget_description">D-pad, OK, Back, Home, volume and power for your Jio box over Wi‑Fi</string>
+    <string name="widget_description">D-pad, OK, Back, Home, volume and power for your Google TV, Android TV or Jio box over Wi‑Fi</string>
     <string name="sc_mini">Mini remote</string>
     <string name="sc_mini_long">Open the mini remote</string>
     <string name="sc_play">Play / Pause</string>
@@ -10,7 +10,7 @@
     <string name="sc_mute_long">Mute the TV</string>
     <string name="sc_power">Power</string>
     <string name="sc_power_long">TV power</string>
-    <string name="quick_remote">Quick Remote</string>
+    <string name="quick_remote">Mini Remote</string>
     <string name="a11y_shortcut_summary">Open the TV remote over any app</string>
-    <string name="a11y_shortcut_description">Opens the WidgetRemote mini remote over whatever is on screen, to control the Jio set-top box on your Wi‑Fi. Assign it to the accessibility button, the volume-key shortcut or a gesture.</string>
+    <string name="a11y_shortcut_description">Opens the Quick Remote mini remote over whatever is on screen, to control your TV on the same Wi‑Fi. Assign it to the accessibility button, the volume-key shortcut or a gesture.</string>
 </resources>

@@ -64,6 +64,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -87,6 +88,7 @@ fun App(
 ) {
     val state by controller.state.collectAsState()
     var sheet by rememberSaveable { mutableStateOf(openConnect) }
+    var more by rememberSaveable { mutableStateOf(false) }
 
     // A new pairing closes the sheet.
     var lastBox by remember { mutableStateOf(state.box) }
@@ -108,66 +110,7 @@ fun App(
                 actions = {
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
-                        var menu by remember { mutableStateOf(false) }
-                        Box {
-                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp)
-                            val view = LocalView.current
-                            val pick = { action: () -> Unit -> view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); menu = false; action() }
-                            val items = MenuDefaults.itemColors(
-                                textColor = Color.White, leadingIconColor = Color.White,
-                                disabledTextColor = Color.White.copy(alpha = 0.35f), disabledLeadingIconColor = Color.White.copy(alpha = 0.35f),
-                            )
-                            // A matte-black panel like the remote's keys, white text, a soft white press.
-                            CompositionLocalProvider(LocalRippleConfiguration provides RippleConfiguration(color = Color.White)) {
-                                DropdownMenu(
-                                    expanded = menu, onDismissRequest = { menu = false },
-                                    shape = RoundedCornerShape(22.dp), containerColor = KeyBlack, offset = DpOffset(0.dp, 8.dp),
-                                    tonalElevation = 0.dp, shadowElevation = 12.dp,
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Add widget") }, colors = items,
-                                        leadingIcon = { Icon(painterResource(R.drawable.ic_widgets), null) },
-                                        onClick = { pick(onAddWidget) },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Forget box") }, colors = items,
-                                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
-                                        enabled = state.box != null,
-                                        onClick = { pick(controller::forget) },
-                                    )
-                                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.12f))
-                                    Text(
-                                        "Remote", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                        style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
-                                    )
-                                    for (mode in RemoteMode.entries) DropdownMenuItem(
-                                        text = { Text(mode.label) }, colors = items,
-                                        leadingIcon = {
-                                            RadioButton(
-                                                selected = mode == remote, onClick = null,
-                                                colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = Color.White.copy(alpha = 0.55f)),
-                                            )
-                                        },
-                                        onClick = { pick { onRemote(mode) } },
-                                    )
-                                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.12f))
-                                    Text(
-                                        "Theme", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                        style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
-                                    )
-                                    for (mode in ThemeMode.entries) DropdownMenuItem(
-                                        text = { Text(mode.label) }, colors = items,
-                                        leadingIcon = {
-                                            RadioButton(
-                                                selected = mode == theme, onClick = null,
-                                                colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = Color.White.copy(alpha = 0.55f)),
-                                            )
-                                        },
-                                        onClick = { pick { onTheme(mode) } },
-                                    )
-                                }
-                            }
-                        }
+                        RoundKey(R.drawable.ic_more, "More", onClick = { more = true }, size = 44.dp, iconSize = 24.dp)
                     }
                 },
             )
@@ -199,6 +142,77 @@ fun App(
         ) {
             ConnectSheet(state, controller)
         }
+    }
+
+    if (more) {
+        ModalBottomSheet(
+            onDismissRequest = { more = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = LocalRemote.current.body.first(),
+            contentColor = LocalRemote.current.ink,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = LocalRemote.current.ink.copy(alpha = 0.3f)) },
+        ) {
+            MoreSheet(
+                hasBox = state.box != null,
+                onAddWidget = { more = false; onAddWidget() },
+                onForget = { more = false; controller.forget() },
+                remote = remote, onRemote = onRemote,
+                theme = theme, onTheme = onTheme,
+            )
+        }
+    }
+}
+
+// ---- More sheet (⋮) ----
+
+/** Widget and box actions, the remote layout and theme as toggle tabs, and the app's version at the bottom. */
+@Composable
+private fun MoreSheet(
+    hasBox: Boolean,
+    onAddWidget: () -> Unit,
+    onForget: () -> Unit,
+    remote: RemoteMode,
+    onRemote: (RemoteMode) -> Unit,
+    theme: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+) {
+    val ink = LocalRemote.current.ink
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
+        Text("Settings", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton("Add widget", onAddWidget, Modifier.weight(1f), icon = R.drawable.ic_widgets)
+            PillButton("Forget box", onForget, Modifier.weight(1f), icon = R.drawable.ic_delete, enabled = hasBox)
+        }
+        Spacer(Modifier.height(24.dp))
+        SectionLabel("Remote")
+        ToggleTabs(RemoteMode.entries.map { it.label }, remote.ordinal, { onRemote(RemoteMode.entries[it]) })
+        Spacer(Modifier.height(20.dp))
+        SectionLabel("Theme")
+        ToggleTabs(listOf("System", "Light", "Dark"), theme.ordinal, { onTheme(ThemeMode.entries[it]) })
+        Spacer(Modifier.height(32.dp))
+        Text(
+            "WidgetRemote ${appVersion()}", Modifier.align(Alignment.CenterHorizontally),
+            style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.5f),
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) = Text(
+    text, Modifier.padding(start = 4.dp, bottom = 8.dp),
+    style = MaterialTheme.typography.labelLarge, color = LocalRemote.current.ink.copy(alpha = 0.6f),
+)
+
+/** "v0.1.0 (1)", from the installed package. */
+@Composable
+private fun appVersion(): String {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            "v${info.versionName} (${info.longVersionCode})"
+        }.getOrDefault("")
     }
 }
 

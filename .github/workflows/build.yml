@@ -28,6 +28,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Maven Central sometimes answers GitHub runners with 429 Too Many Requests: fetch dependencies on their own
+      # first, retrying with a pause, so a brief rate limit doesn't fail the build. Later steps use the cache.
+      - name: Download dependencies
+        run: |
+          for attempt in 1 2 3 4; do
+            ./gradlew :androidApp:dependencies :shared:dependencies --configuration releaseRuntimeClasspath -q > /dev/null && exit 0
+            echo "Attempt $attempt failed; retrying in $((attempt * 30)) s"
+            sleep $((attempt * 30))
+          done
+          exit 1
+
       - name: Unit tests
         run: ./gradlew :shared:testDebugUnitTest --stacktrace
 

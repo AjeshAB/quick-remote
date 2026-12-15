@@ -13,7 +13,7 @@ import com.widgetremote.remote.RemoteKey
  * OK, a key or a volume half, as in the app), and [LIT_MS] later redraws it back.
  */
 object WidgetPress {
-    private const val LIT_MS = 260L
+    private const val LIT_MS = 180L
     private val main = Handler(Looper.getMainLooper())
     private val clear = Runnable { key = null; redraw?.let(WifiWatch::refresh) }
     private var redraw: Context? = null

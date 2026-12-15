@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces the default click ripple on widget keys: they light up themselves instead. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#00000000" /></shape>

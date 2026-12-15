@@ -45,7 +45,12 @@ class KeyService : Service() {
         val key = intent?.getStringExtra(EXTRA_KEY)?.let { runCatching { RemoteKey.valueOf(it) }.getOrNull() }
         val store = AndroidBoxStore(this)
         val box = store.load()
+        // Send first: vibration and the widget's lit key follow, so they never delay the key.
         val wifi = WifiWatch.connected(this)
+        if (wifi && key != null && box != null) {
+            val message = JioMessages.key(store.clientName, box.code, key)
+            sender.execute { send(box.ip, message) }
+        }
         if (wifi != lastWifi) { lastWifi = wifi; WifiWatch.refresh(this) } // the widget shows the change at once
         // A click for each key; a double buzz when it can't go anywhere. Runs after startForeground: Android
         // ignores touch vibrations from apps in the background.
@@ -53,12 +58,7 @@ class KeyService : Service() {
             buzz(if (wifi) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
             WidgetPress.flash(this, key)
         }
-        if (!wifi) {
-            Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
-        } else if (key != null && box != null) {
-            val message = JioMessages.key(store.clientName, box.code, key)
-            sender.execute { send(box.ip, message) }
-        }
+        if (!wifi) Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
         main.removeCallbacks(idle)
         main.postDelayed(idle, IDLE_MS)
         return START_NOT_STICKY
@@ -120,8 +120,8 @@ class KeyService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_KEY = "key"
         private const val IDLE_MS = 4000L
-        private const val RETRIES = 15
-        private const val RETRY_GAP_MS = 100L
+        private const val RETRIES = 50
+        private const val RETRY_GAP_MS = 30L
 
         /** What the widget last showed, so a tap redraws it only when Wi‑Fi changed. */
         @Volatile private var lastWifi: Boolean? = null

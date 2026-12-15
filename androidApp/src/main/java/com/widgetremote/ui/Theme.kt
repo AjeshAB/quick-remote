@@ -65,18 +65,18 @@ val LocalButtons = staticCompositionLocalOf { LightButtons }
 @Immutable
 data class RemoteColors(
     val body: List<Color>, val edge: Color, val keyDown: Color, val ledOff: Color,
-    val powerFace: Color, val powerFaceDown: Color, val powerRim: Color, val powerIcon: Color,
+    val powerFace: Color, val powerFaceDown: Color, val powerRim: Color, val powerIcon: Color, val ink: Color,
 )
 
 private val SilverRemote = RemoteColors(
     body = listOf(Color(0xFFF4F4F5), Color(0xFFD9DADC), Color(0xFFA9AAAE)), edge = Color(0x33000000),
     keyDown = Color(0xFF3A3A3C), ledOff = Color(0xFF2C2C2E),
-    powerFace = Color(0xFFECECEE), powerFaceDown = Color(0xFFD1D1D6), powerRim = Color(0xFF8E8E93), powerIcon = Color(0xFF3A3A3C),
+    powerFace = Color(0xFFECECEE), powerFaceDown = Color(0xFFD1D1D6), powerRim = Color(0xFF8E8E93), powerIcon = Color(0xFF3A3A3C), ink = Color(0xFF1C1C1E),
 )
 private val GraphiteRemote = RemoteColors(
     body = listOf(Color(0xFF5C5C60), Color(0xFF434346), Color(0xFF2C2C2E)), edge = Color(0x26FFFFFF),
     keyDown = Color(0xFF2E2E31), ledOff = Color(0xFF1C1C1E),
-    powerFace = Color(0xFF2C2C2E), powerFaceDown = Color(0xFF3A3A3C), powerRim = Color(0xFF636366), powerIcon = Color(0xFFE5E5EA),
+    powerFace = Color(0xFF2C2C2E), powerFaceDown = Color(0xFF3A3A3C), powerRim = Color(0xFF636366), powerIcon = Color(0xFFE5E5EA), ink = Color(0xFFF2F2F7),
 )
 
 val LocalRemote = staticCompositionLocalOf { SilverRemote }
@@ -154,8 +154,8 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** A round key with an icon. */
 @Composable
-fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, iconSize: Dp = 28.dp) {
-    GradientSurface(onClick, CircleShape, Modifier.size(size)) { Icon(painterResource(icon), label, Modifier.size(iconSize)) }
+fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, iconSize: Dp = 28.dp, glow: Dp = 12.dp) {
+    GradientSurface(onClick, CircleShape, Modifier.size(size), glow = glow) { Icon(painterResource(icon), label, Modifier.size(iconSize)) }
 }
 
 /** Rounded segmented tabs, like a toggle: the chosen one is a gradient pill inside a soft track. */

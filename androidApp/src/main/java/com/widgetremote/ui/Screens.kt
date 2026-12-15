@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,16 +82,22 @@ fun App(
         lastBox = state.box
     }
 
-    Scaffold(
+    MetalBackground { Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = LocalRemote.current.ink,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent,
+                    titleContentColor = LocalRemote.current.ink,
+                ),
                 title = { StatusTitle(state) },
                 actions = {
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
+                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp, glow = 4.dp)
                         var menu by remember { mutableStateOf(false) }
                         Box {
-                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp)
+                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp, glow = 4.dp)
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(20.dp)) {
                                 DropdownMenuItem(
                                     text = { Text("Add widget") },
@@ -132,7 +139,7 @@ fun App(
                 RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) })
             }
         }
-    }
+    } }
 
     if (sheet) {
         ModalBottomSheet(onDismissRequest = { sheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

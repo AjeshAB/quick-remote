@@ -135,13 +135,17 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
     }
 }
 
+/** The whole screen in the remote's metal: silver in light, graphite in dark. */
+@Composable
+fun MetalBackground(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(LocalRemote.current.body))) { content() }
+}
+
 @Composable
 private fun Body(c: Dp, content: @Composable () -> Unit) {
-    val shape = ContinuousShape(BODY_CORNER) // continuous (squircle) corners, fixed radius
-    val colors = LocalRemote.current
+    // No body of its own: the whole app is the metal (see [MetalBackground]); the keys sit straight on it.
     Column(
-        Modifier.shadow(24.dp, shape).clip(shape).background(Brush.verticalGradient(colors.body))
-            .border(1.dp, colors.edge, shape).padding(c * 0.22f),
+        Modifier.padding(c * 0.22f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }
 }

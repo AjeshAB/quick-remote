@@ -1,6 +1,6 @@
 # Android TV / Google TV support: plan
 
-Status: plan, not started. Written 2026-12-15.
+Status: Phase A done (2026-12-15). Written 2026-12-15.
 
 ## 1. Goal
 
@@ -43,6 +43,28 @@ checked against Dining room TV before relying on it.
 
 **Not covered:** older Android TVs that only speak the v1 remote protocol. Most have updated to v2. Supporting
 v1 would be its own project.
+
+## 3a. Phase A results (Dining room TV, 2026-12-15)
+
+`spike/atv_spike.py` (Python, standard library + openssl) against the real TV:
+
+- **Pairing on 6467:** each step answered with status 200: pairing request ack (field 11), options (20),
+  configuration ack (31). The TV showed code `60F028`. The secret
+  `SHA-256(client n ‖ e ‖ server n ‖ e ‖ code[2:])` had first byte 0x60 = code[0:2], and the secret ack (41)
+  came back. Messages are framed with a varint length.
+- **Control on 6466,** with the same client certificate:
+  - The TV sends configure (field 1, features 639). We answer with features 615 (ping, key, IME, power,
+    volume, app link) and device info.
+  - The TV sends set active (field 2). We answer with set active.
+  - Key inject (field 10: key code 22, direction 3 = short press) was accepted.
+- **State the TV pushed unasked:**
+  - **Volume** (field 50): `{1: 2, 2: 2, 3: "Smart TV", 4: 2, 5: 0, 6: 100 max, 7: 13 level, 8: 0 muted}`.
+  - **Power** (field 40): `started = 1`.
+  - **Front app** (field 20): `com.gathin.tvhome`.
+  - **Ping** (field 8): val 1; we answered with field 9.
+- **Decisions taken** (the user said go ahead without picking): several TVs with a switcher; per-widget TV
+  choice that defaults to the active TV; extras later. Power and volume status is nearly free, since the TV
+  pushes it.
 
 ## 4. Architecture
 

@@ -86,6 +86,9 @@ private val SILVER = Brush.verticalGradient(listOf(Color(0xFFF4F4F5), Color(0xFF
 private val POWER_FACE = Color(0xFFECECEE)
 private val POWER_RIM = Color(0xFF8E8E93)
 
+/** The remote body's corner radius, in the app and the widget. */
+val BODY_CORNER = 24.dp
+
 /**
  * The remote, sized to the screen. [c] is one key cell, as in the widget:
  *  - portrait:  Power, the clickpad, then Back | Home, Play | volume, Mute | volume
@@ -137,9 +140,7 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
 
 @Composable
 private fun Body(c: Dp, content: @Composable () -> Unit) {
-    // Concentric with what sits nearest the corners (round keys and the volume pill, radius 0.41c, 0.31c in from
-    // the edge): outer radius = inner radius + gap, the way Apple nests rounded shapes.
-    val shape = ContinuousShape(c * 0.72f)
+    val shape = ContinuousShape(BODY_CORNER) // continuous (squircle) corners, fixed radius
     Column(
         Modifier.shadow(24.dp, shape).clip(shape).background(SILVER).border(1.dp, Color(0x33000000), shape).padding(c * 0.22f),
         horizontalAlignment = Alignment.CenterHorizontally,

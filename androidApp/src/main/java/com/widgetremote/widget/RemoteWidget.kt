@@ -59,6 +59,7 @@ import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
 import com.widgetremote.store.AndroidBoxStore
 import com.widgetremote.store.SavedBox
+import com.widgetremote.ui.BODY_CORNER
 import com.widgetremote.ui.continuousRoundRect
 import com.widgetremote.ui.label
 
@@ -128,14 +129,13 @@ class RemoteWidget : GlanceAppWidget() {
 
     /**
      * The silver body: fills the widget edge to edge, keys centred in it. Widgets can only clip plain round corners,
-     * so the body is drawn as an image at the widget's size with continuous corners, concentric with the keys
-     * nearest them (radius 0.41c, 0.19c in from the edge).
+     * so the body is drawn as an image at the widget's size with continuous corners of [BODY_CORNER].
      */
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         val context = LocalContext.current
         val size = LocalSize.current
-        val body = remember(size, c) { bodyImage(context, size.width, size.height, c * 0.6f) }
+        val body = remember(size) { bodyImage(context, size.width, size.height, BODY_CORNER) }
         Column(
             GlanceModifier.fillMaxSize().background(ImageProvider(body)).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,

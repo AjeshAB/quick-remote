@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transparent widget: the clickpad in white glass; direction dots, brighter centre (OK). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="100dp" android:height="100dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#2EFFFFFF" android:strokeColor="#66FFFFFF" android:strokeWidth="0.8" android:pathData="M50,0.6a49.4,49.4 0,1 1,0,98.8a49.4,49.4 0,1 1,0,-98.8z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50,8.4a1.6,1.6 0,1 1,0,3.2a1.6,1.6 0,1 1,0,-3.2zM50,88.4a1.6,1.6 0,1 1,0,3.2a1.6,1.6 0,1 1,0,-3.2zM10,48.4a1.6,1.6 0,1 1,0,3.2a1.6,1.6 0,1 1,0,-3.2zM90,48.4a1.6,1.6 0,1 1,0,3.2a1.6,1.6 0,1 1,0,-3.2z" />
+    <path android:fillColor="#5CFFFFFF" android:strokeColor="#80FFFFFF" android:strokeWidth="0.6" android:pathData="M50,25a25,25 0,1 1,0,50a25,25 0,1 1,0,-50z" />
+</vector>

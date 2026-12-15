@@ -77,7 +77,8 @@ class RemoteWidget : GlanceAppWidget() {
         provideContent {
             // This widget's own Customize choices; its theme follows the app's unless set.
             val style = WidgetStyle.load(context, appWidgetId)
-            CompositionLocalProvider(LocalWidget provides Styled(Look.of(style.theme ?: Appearance.load(context)), style)) {
+            val look = if (style.transparent) Look.GLASS else Look.of(style.theme ?: Appearance.load(context))
+            CompositionLocalProvider(LocalWidget provides Styled(look, style)) {
                 Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
             }
         }
@@ -208,13 +209,14 @@ class RemoteWidget : GlanceAppWidget() {
     /** Black clickpad: a ring with a white dot at each direction around a darker centre (OK); the pressed part lights. */
     @Composable
     private fun DPad(tap: (RemoteKey) -> Action, d: Dp) {
+        val pads = look.pads // plain, up, down, left, right, OK lit
         val pad = when (down) {
-            RemoteKey.UP -> R.drawable.wr_pad_up
-            RemoteKey.DOWN -> R.drawable.wr_pad_down
-            RemoteKey.LEFT -> R.drawable.wr_pad_left
-            RemoteKey.RIGHT -> R.drawable.wr_pad_right
-            RemoteKey.OK -> R.drawable.wr_pad_ok
-            else -> R.drawable.wr_pad
+            RemoteKey.UP -> pads[1]
+            RemoteKey.DOWN -> pads[2]
+            RemoteKey.LEFT -> pads[3]
+            RemoteKey.RIGHT -> pads[4]
+            RemoteKey.OK -> pads[5]
+            else -> pads[0]
         }
         Column(
             GlanceModifier.size(d).background(ImageProvider(pad)),
@@ -243,7 +245,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Rocker(tap: (RemoteKey) -> Action, width: Dp, height: Dp) {
         Column(
-            GlanceModifier.width(width).height(height).background(ImageProvider(R.drawable.wr_rocker)).cornerRadius(width / 2),
+            GlanceModifier.width(width).height(height).background(ImageProvider(look.rocker)).cornerRadius(width / 2),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
@@ -260,7 +262,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Key(key: RemoteKey, icon: Int, tap: (RemoteKey) -> Action, size: Dp) {
         Box(
-            GlanceModifier.size(size).background(ImageProvider(if (key == down) look.keyDown else R.drawable.wr_key)).cornerRadius(size / 2).clickable(tap(key), NO_RIPPLE)
+            GlanceModifier.size(size).background(ImageProvider(if (key == down) look.keyDown else look.key)).cornerRadius(size / 2).clickable(tap(key), NO_RIPPLE)
                 .semantics { contentDescription = key.label() },
             contentAlignment = Alignment.Center,
         ) { Image(ImageProvider(icon), null, GlanceModifier.size(size * 0.42f)) }
@@ -297,13 +299,31 @@ class RemoteWidget : GlanceAppWidget() {
  * The widget's drawables and text colour for each [ThemeMode]. "System default" uses resources that have a
  * night variant, and a day/night text colour, so the launcher switches them with the phone's dark mode.
  */
-private class Look(val body: Int, val power: Int, val powerIcon: Int, val keyDown: Int, val ink: ColorProvider) {
+private class Look(
+    val body: Int, val power: Int, val powerIcon: Int, val keyDown: Int, val ink: ColorProvider,
+    val key: Int = R.drawable.wr_key,
+    val rocker: Int = R.drawable.wr_rocker,
+    val pads: List<Int> = listOf(
+        R.drawable.wr_pad, R.drawable.wr_pad_up, R.drawable.wr_pad_down,
+        R.drawable.wr_pad_left, R.drawable.wr_pad_right, R.drawable.wr_pad_ok,
+    ),
+) {
     companion object {
         private val INK_LIGHT = Color(0xFF3A3A3C)
         private val INK_DARK = Color(0xFFE5E5EA)
         val LIGHT = Look(R.drawable.wr_body_light, R.drawable.wr_power_light, R.drawable.wi_power_light, R.drawable.wr_key_down_light, ColorProvider(INK_LIGHT))
         val DARK = Look(R.drawable.wr_body_dark, R.drawable.wr_power_dark, R.drawable.wi_power_dark, R.drawable.wr_key_down_dark, ColorProvider(INK_DARK))
         val SYSTEM = Look(R.drawable.wr_body, R.drawable.wr_power, R.drawable.wi_power, R.drawable.wr_key_down, DayNight(day = INK_LIGHT, night = INK_DARK))
+        /** Transparent background: white glass keys with white icons and text, for any wallpaper. */
+        val GLASS = Look(
+            body = 0, power = R.drawable.wr_glass_power, powerIcon = R.drawable.wi_power_dark,
+            keyDown = R.drawable.wr_glass_key_down, ink = ColorProvider(Color.White),
+            key = R.drawable.wr_glass_key, rocker = R.drawable.wr_glass_rocker,
+            pads = listOf(
+                R.drawable.wr_glass_pad, R.drawable.wr_glass_pad_up, R.drawable.wr_glass_pad_down,
+                R.drawable.wr_glass_pad_left, R.drawable.wr_glass_pad_right, R.drawable.wr_glass_pad_ok,
+            ),
+        )
         fun of(mode: ThemeMode) = when (mode) { ThemeMode.SYSTEM -> SYSTEM; ThemeMode.LIGHT -> LIGHT; ThemeMode.DARK -> DARK }
     }
 }

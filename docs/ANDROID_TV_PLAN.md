@@ -1,6 +1,6 @@
 # Android TV / Google TV support: plan
 
-Status: Phases A–E built (2026-12-15); on-phone pairing with Dining room TV not yet tried. Written 2026-12-15.
+Status: Phases A–E built; the phone paired with Dining room TV and keys work in the app (2026-12-15). Widget keys to the TV not yet confirmed. Written 2026-12-15.
 
 ## 1. Goal
 

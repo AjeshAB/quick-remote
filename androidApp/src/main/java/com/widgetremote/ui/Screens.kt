@@ -31,6 +31,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.RippleConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -55,6 +62,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.widgetremote.R
@@ -99,28 +107,46 @@ fun App(
                         var menu by remember { mutableStateOf(false) }
                         Box {
                             RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp)
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(20.dp)) {
-                                DropdownMenuItem(
-                                    text = { Text("Add widget") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_widgets), null) },
-                                    onClick = { menu = false; onAddWidget() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Forget box") },
-                                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
-                                    enabled = state.box != null,
-                                    onClick = { menu = false; controller.forget() },
-                                )
-                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                                Text(
-                                    "Theme", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                for (mode in ThemeMode.entries) DropdownMenuItem(
-                                    text = { Text(mode.label) },
-                                    leadingIcon = { RadioButton(selected = mode == theme, onClick = null) },
-                                    onClick = { menu = false; onTheme(mode) },
-                                )
+                            val view = LocalView.current
+                            val pick = { action: () -> Unit -> view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); menu = false; action() }
+                            val items = MenuDefaults.itemColors(
+                                textColor = Color.White, leadingIconColor = Color.White,
+                                disabledTextColor = Color.White.copy(alpha = 0.35f), disabledLeadingIconColor = Color.White.copy(alpha = 0.35f),
+                            )
+                            // A matte-black panel like the remote's keys, white text, a soft white press.
+                            CompositionLocalProvider(LocalRippleConfiguration provides RippleConfiguration(color = Color.White)) {
+                                DropdownMenu(
+                                    expanded = menu, onDismissRequest = { menu = false },
+                                    shape = RoundedCornerShape(22.dp), containerColor = KeyBlack, offset = DpOffset(0.dp, 8.dp),
+                                    tonalElevation = 0.dp, shadowElevation = 12.dp,
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Add widget") }, colors = items,
+                                        leadingIcon = { Icon(painterResource(R.drawable.ic_widgets), null) },
+                                        onClick = { pick(onAddWidget) },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Forget box") }, colors = items,
+                                        leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                                        enabled = state.box != null,
+                                        onClick = { pick(controller::forget) },
+                                    )
+                                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.12f))
+                                    Text(
+                                        "Theme", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
+                                    )
+                                    for (mode in ThemeMode.entries) DropdownMenuItem(
+                                        text = { Text(mode.label) }, colors = items,
+                                        leadingIcon = {
+                                            RadioButton(
+                                                selected = mode == theme, onClick = null,
+                                                colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = Color.White.copy(alpha = 0.55f)),
+                                            )
+                                        },
+                                        onClick = { pick { onTheme(mode) } },
+                                    )
+                                }
                             }
                         }
                     }

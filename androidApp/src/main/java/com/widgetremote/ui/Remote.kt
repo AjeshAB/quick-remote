@@ -1,5 +1,12 @@
 package com.widgetremote.ui
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusable
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -82,6 +89,10 @@ import kotlin.math.min
 private val KEY = Color(0xFF1C1C1E)
 private val PAD_CENTER = Color(0xFF121214)
 private val PAD_EDGE = Color(0xFF2E2E31)
+
+/** Keyboard focus ring on the remote's keys. */
+private val FOCUS_RING = Color(0xFF0A84FF)
+private val PRESS_KEYS = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter)
 
 /** The remote body's corner radius, in the app and the widget. */
 val BODY_CORNER = 24.dp
@@ -350,6 +361,7 @@ private fun PressArea(
     val send by rememberUpdatedState(onKey)
     val source = remember { MutableInteractionSource() }
     var down by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     // Sinks a little while held and springs back on release.
     val scale by animateFloatAsState(if (down && sink) 0.92f else 1f, spring(dampingRatio = 0.45f, stiffness = 700f), label = "sink")
     Box(
@@ -358,6 +370,15 @@ private fun PressArea(
             .clip(shape)
             .indication(source, ripple(color = Color.White))
             .semantics { role = Role.Button; contentDescription = key.label(); onClick { send(key); true } }
+            // Keyboards and switch access: the key can take focus (a ring shows it); Enter, Space or centre presses.
+            .onFocusChanged { focused = it.isFocused }
+            .then(if (focused) Modifier.border(3.dp, FOCUS_RING, shape) else Modifier)
+            .onPreviewKeyEvent { e ->
+                if (e.key !in PRESS_KEYS) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) { down = true } else if (e.type == KeyEventType.KeyUp) { down = false; send(key) }
+                true
+            }
+            .focusable(interactionSource = source)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val first = awaitFirstDown().also { it.consume() }

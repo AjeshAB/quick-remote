@@ -1,5 +1,9 @@
 package com.widgetremote.tile
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -66,9 +70,9 @@ class MiniRemoteActivity : ComponentActivity() {
                             }
                             Spacer(Modifier.size(8.dp).clip(CircleShape).background(dot))
                             Spacer(Modifier.size(10.dp))
-                            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Status: $text" }, style = MaterialTheme.typography.titleSmall)
                             // Open the full app (for connecting, settings, the classic layout).
-                            RoundKey(R.drawable.ic_open_full, "Open app", onClick = { openApp(state.box == null) }, size = 40.dp, iconSize = 20.dp)
+                            RoundKey(R.drawable.ic_open_full, "Open app", onClick = { openApp(state.box == null) }, size = 48.dp, iconSize = 22.dp)
                         }
                         Spacer(Modifier.size(8.dp))
                         RemoteLayout(onKey = { key -> if (state.box == null) openApp(true) else vm.controller.press(key) }, oneHand = true)

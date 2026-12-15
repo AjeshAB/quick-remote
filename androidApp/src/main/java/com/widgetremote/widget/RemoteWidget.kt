@@ -189,7 +189,11 @@ class RemoteWidget : GlanceAppWidget() {
         val textWidth = width - power - 8.dp
         Row(GlanceModifier.width(width).height(c * 0.7f), verticalAlignment = Alignment.CenterVertically) {
             if (!LocalWidget.current.style.status) Spacer(GlanceModifier.width(textWidth)) // status line hidden
-            else Row(GlanceModifier.width(textWidth).clickable(status.action, NO_RIPPLE).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            else Row(
+                GlanceModifier.width(textWidth).clickable(status.action, NO_RIPPLE).padding(start = 4.dp)
+                    .semantics { contentDescription = "Status: ${status.long}" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(GlanceModifier.size(6.dp).cornerRadius(3.dp).background(status.dot)) {}
                 Spacer(GlanceModifier.width(6.dp))
                 Text(

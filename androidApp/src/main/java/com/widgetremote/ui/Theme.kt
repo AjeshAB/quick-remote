@@ -1,5 +1,10 @@
 package com.widgetremote.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -168,23 +173,28 @@ fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, ic
 fun ToggleTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalRemote.current.ink
     val view = LocalView.current
+    // At least 48dp tall, taller with large text. Read as tabs, the chosen one "selected".
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.08f)).padding(4.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.08f)).padding(4.dp),
     ) {
         val tab = maxWidth / options.size
         val x by animateDpAsState(tab * selected, spring(dampingRatio = 0.8f, stiffness = 500f), label = "tab")
-        Box(Modifier.offset(x = x).width(tab).fillMaxHeight().clip(RoundedCornerShape(50)).background(KeyBlack))
-        Row(Modifier.fillMaxSize()) {
+        Box(Modifier.matchParentSize()) {
+            Box(Modifier.offset(x = x).width(tab).fillMaxHeight().clip(RoundedCornerShape(50)).background(KeyBlack))
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, label ->
                 val on = i == selected
                 val color by animateColorAsState(if (on) Color.White else ink.copy(alpha = 0.7f), tween(200), label = "text")
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            if (!on) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onSelect(i) }
-                        },
+                    Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+                        .selectable(
+                            selected = on, role = Role.Tab,
+                            interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        ) { if (!on) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onSelect(i) } }
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(label, fontWeight = FontWeight.Medium, letterSpacing = 0.02.em, color = color) }
+                ) { Text(label, fontWeight = FontWeight.Medium, letterSpacing = 0.02.em, color = color, textAlign = TextAlign.Center) }
             }
         }
     }

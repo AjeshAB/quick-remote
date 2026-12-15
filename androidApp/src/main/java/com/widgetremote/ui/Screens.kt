@@ -1,5 +1,10 @@
 package com.widgetremote.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -119,8 +124,8 @@ fun App(
                 title = { StatusTitle(state) },
                 actions = {
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
-                        RoundKey(R.drawable.ic_more, "More", onClick = { more = true }, size = 44.dp, iconSize = 24.dp)
+                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 48.dp, iconSize = 24.dp)
+                        RoundKey(R.drawable.ic_more, "Settings", onClick = { more = true }, size = 48.dp, iconSize = 24.dp)
                     }
                 },
             )
@@ -136,7 +141,7 @@ fun App(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (state.status == BoxStatus.OFFLINE) PillButton("Check again", controller::check)
-                if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (!sheet) state.message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
                 RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) }, oneHand = remote == RemoteMode.ONE_HAND)
             }
         }
@@ -188,7 +193,7 @@ private fun MoreSheet(
 ) {
     val ink = LocalRemote.current.ink
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.titleLarge)
+        Text("Settings", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton("Add widget", onAddWidget, Modifier.weight(1f), icon = R.drawable.ic_widgets)
@@ -234,7 +239,7 @@ private fun QuickRemoteToggle() {
 
 @Composable
 private fun SectionLabel(text: String) = Text(
-    text, Modifier.padding(start = 4.dp, bottom = 8.dp),
+    text, Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
     style = MaterialTheme.typography.labelLarge, color = LocalRemote.current.ink.copy(alpha = 0.6f),
 )
 
@@ -259,7 +264,11 @@ private fun StatusTitle(state: RemoteState) {
         state.status == BoxStatus.OFFLINE -> MaterialTheme.colorScheme.error to "Jio box · not answering"
         else -> MaterialTheme.colorScheme.outline to "Jio box · checking…"
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Read as one item, and spoken again whenever it changes (connected, not answering…).
+    Row(
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = "Status: $text" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
         Spacer(Modifier.size(10.dp))
         Text(text, style = MaterialTheme.typography.titleMedium)
@@ -272,7 +281,7 @@ private fun StatusTitle(state: RemoteState) {
 private fun ConnectSheet(state: RemoteState, c: RemoteController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(bottom = 24.dp)) {
-        Text("Connect to TV", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+        Text("Connect to TV", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
         Spacer(Modifier.height(12.dp))
         ToggleTabs(listOf("Discover", "Enter IP"), tab, { tab = it }, Modifier.padding(horizontal = 24.dp))
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -282,7 +291,7 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text("Pairing with ${state.pairingIp}… a code flashes on the TV")
             }
-            state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
         }
     }
 }
@@ -324,7 +333,7 @@ private fun DiscoverTab(state: RemoteState, c: RemoteController, onEnterIp: () -
 private fun RefreshKey(spinning: Boolean, onClick: () -> Unit) {
     val turn = rememberInfiniteTransition(label = "refresh")
     val angle by turn.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
-    KeySurface(onClick, CircleShape, Modifier.size(44.dp)) {
+    KeySurface(onClick, CircleShape, Modifier.size(48.dp)) {
         Icon(painterResource(R.drawable.ic_refresh), "Search again", Modifier.size(22.dp).rotate(if (spinning) angle else 0f))
     }
 }
@@ -334,7 +343,8 @@ private fun RefreshKey(spinning: Boolean, onClick: () -> Unit) {
 private fun BoxCard(ip: String, current: Boolean, pairing: Boolean, canPair: Boolean, onPair: () -> Unit) {
     val ink = LocalRemote.current.ink
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(10.dp)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(KeyBlack), contentAlignment = Alignment.Center) {

@@ -7,6 +7,9 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,9 +73,13 @@ class RemoteWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Read inside the content: each update() recomposes it, so the box, Wi‑Fi and pressed key stay current.
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
-            look = Look.of(Appearance.load(context))
-            Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
+            // This widget's own Customize choices; its theme follows the app's unless set.
+            val style = WidgetStyle.load(context, appWidgetId)
+            CompositionLocalProvider(LocalWidget provides Styled(Look.of(style.theme ?: Appearance.load(context)), style)) {
+                Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
+            }
         }
     }
 
@@ -126,8 +133,8 @@ class RemoteWidget : GlanceAppWidget() {
         }
     }
 
-    /** The light, dark or follow-the-phone look, chosen in the app (set at the top of [provideGlance]). */
-    private var look = Look.SYSTEM
+    /** This widget's look (light, dark or follow the phone), from [LocalWidget]. */
+    private val look: Look @Composable get() = LocalWidget.current.look
 
     /** The key drawn pressed in this composition (set from [WidgetPress] at the top of [Content]). */
     private var down: RemoteKey? = null
@@ -136,7 +143,8 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         Column(
-            GlanceModifier.fillMaxSize().background(ImageProvider(look.body)).cornerRadius(BODY_CORNER).padding(c * INSET),
+            (if (LocalWidget.current.style.transparent) GlanceModifier.fillMaxSize() // keys straight on the wallpaper
+            else GlanceModifier.fillMaxSize().background(ImageProvider(look.body)).cornerRadius(BODY_CORNER)).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
@@ -174,7 +182,8 @@ class RemoteWidget : GlanceAppWidget() {
         val power = c * 0.55f
         val textWidth = width - power - 8.dp
         Row(GlanceModifier.width(width).height(c * 0.7f), verticalAlignment = Alignment.CenterVertically) {
-            Row(GlanceModifier.width(textWidth).clickable(status.action, NO_RIPPLE).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!LocalWidget.current.style.status) Spacer(GlanceModifier.width(textWidth)) // status line hidden
+            else Row(GlanceModifier.width(textWidth).clickable(status.action, NO_RIPPLE).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(GlanceModifier.size(6.dp).cornerRadius(3.dp).background(status.dot)) {}
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
@@ -299,8 +308,18 @@ private class Look(val body: Int, val power: Int, val powerIcon: Int, val keyDow
     }
 }
 
+/** A widget's [Look] and its Customize choices, for the composables that draw it. */
+private class Styled(val look: Look, val style: WidgetStyle)
+
+private val LocalWidget = staticCompositionLocalOf { Styled(Look.SYSTEM, WidgetStyle()) }
+
 class RemoteWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = RemoteWidget()
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetStyle.delete(context, appWidgetIds)
+    }
 
     // A widget placed (or the launcher refreshing it) re-arms the Wi‑Fi watch, e.g. after a reboot.
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Resizable from 2 x 2 (D-pad only) up; the layout adapts to tall, wide and small shapes. -->
+<!-- Resizable from 2 x 2 (D-pad only) up; the layout adapts to tall, wide and small shapes.
+     Reconfigurable: the launcher's long-press menu offers Customize; it isn't asked for when placing it. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
@@ -11,4 +12,6 @@
     android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:configure="com.widgetremote.widget.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

@@ -24,6 +24,10 @@
         </receiver>
 
         <!-- Widget keys: a short foreground service, so they get through Android 16's background network firewall. -->
+        <!-- A widget's Customize screen, from its long-press menu. -->
+        <activity android:name=".widget.WidgetConfigActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name=".widget.WifiReceiver" android:exported="false" />
         <service android:name=".widget.WidgetCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".widget.KeyService" android:exported="false" android:foregroundServiceType="shortService" />

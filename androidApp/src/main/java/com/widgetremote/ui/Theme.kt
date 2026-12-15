@@ -1,6 +1,16 @@
 package com.widgetremote.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -49,17 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/**
- * Black and white look: buttons are a vertical gradient pill (lighter on top), with a soft glow that tightens
- * when pressed. Light mode: black buttons, white text. Dark mode: the reverse.
- */
-@Immutable
-data class ButtonStyle(val top: Color, val bottom: Color, val content: Color, val glow: Color)
-
-private val LightButtons = ButtonStyle(top = Color(0xFF4A4A4A), bottom = Color(0xFF0D0D0D), content = Color.White, glow = Color(0xBE000000))
-private val DarkButtons = ButtonStyle(top = Color(0xFFFFFFFF), bottom = Color(0xFFC9C9C9), content = Color.Black, glow = Color(0x99FFFFFF))
-
-val LocalButtons = staticCompositionLocalOf { LightButtons }
+/** The remote's key colour; every button in the app uses it, with white icons and text. */
+val KeyBlack = Color(0xFF1C1C1E)
 
 /** The remote's own colours: silver with black keys in light, graphite with black keys in dark. */
 @Immutable
@@ -101,85 +102,89 @@ fun MonoTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Uni
         secondaryContainer = Color(0xFFE6E6E6), onSecondaryContainer = Color.Black,
     )
     CompositionLocalProvider(
-        LocalButtons provides if (dark) DarkButtons else LightButtons,
         LocalRemote provides if (dark) GraphiteRemote else SilverRemote,
     ) {
         MaterialTheme(colorScheme = colors, content = content)
     }
 }
 
-/** The gradient surface every button sits on. */
+/**
+ * The surface every button sits on, styled like the remote's keys: flat matte black, white content; while pressed
+ * a shade lighter and slightly smaller (springing back), with a key tick.
+ */
 @Composable
-fun GradientSurface(
+fun KeySurface(
     onClick: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    glow: Dp = 12.dp,
     content: @Composable () -> Unit,
 ) {
-    val b = LocalButtons.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val view = LocalView.current
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "scale")
+    val face by animateColorAsState(if (pressed) LocalRemote.current.keyDown else KeyBlack, tween(140), label = "face")
     Box(
         modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .alpha(if (enabled) 1f else 0.4f)
-            .shadow(if (pressed || !enabled) glow / 3 else glow, shape, clip = false, ambientColor = b.glow, spotColor = b.glow)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(b.top, b.bottom)))
-            .clickable(enabled = enabled, interactionSource = source, indication = ripple(color = b.content)) {
+            .background(face)
+            .clickable(enabled = enabled, interactionSource = source, indication = null) {
                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides b.content) { content() }
+        CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
     }
 }
 
-/** The pill button: optional icon, then the label. */
+/** A pill button in the key style: optional icon, then the label. */
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, enabled: Boolean = true) {
-    GradientSurface(onClick, RoundedCornerShape(50), modifier.height(52.dp), enabled) {
+    KeySurface(onClick, RoundedCornerShape(50), modifier.height(48.dp), enabled) {
         Row(
-            Modifier.padding(start = if (icon != null) 19.dp else 24.dp, end = 24.dp),
+            Modifier.padding(start = if (icon != null) 16.dp else 22.dp, end = 22.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
-            if (icon != null) { Icon(painterResource(icon), null, Modifier.size(22.dp)); Spacer(Modifier.size(8.dp)) }
-            Text(text, fontWeight = FontWeight.Medium, fontSize = 16.sp, letterSpacing = 0.05.em)
+            if (icon != null) { Icon(painterResource(icon), null, Modifier.size(20.dp)); Spacer(Modifier.size(8.dp)) }
+            Text(text, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.02.em)
         }
     }
 }
 
-/** A round key with an icon. */
+/** A round key with an icon, like the remote's. */
 @Composable
-fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, iconSize: Dp = 28.dp, glow: Dp = 12.dp) {
-    GradientSurface(onClick, CircleShape, Modifier.size(size), glow = glow) { Icon(painterResource(icon), label, Modifier.size(iconSize)) }
+fun RoundKey(icon: Int, label: String, onClick: () -> Unit, size: Dp = 64.dp, iconSize: Dp = 28.dp) {
+    KeySurface(onClick, CircleShape, Modifier.size(size)) { Icon(painterResource(icon), label, Modifier.size(iconSize)) }
 }
 
-/** Rounded segmented tabs, like a toggle: the chosen one is a gradient pill inside a soft track. */
+/**
+ * Rounded segmented tabs: a faint groove in the metal, the chosen tab a black key sliding to its place.
+ */
 @Composable
 fun ToggleTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val b = LocalButtons.current
-    Row(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
+    val ink = LocalRemote.current.ink
+    val view = LocalView.current
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.08f)).padding(4.dp),
     ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .then(if (on) Modifier.shadow(6.dp, RoundedCornerShape(50), ambientColor = b.glow, spotColor = b.glow) else Modifier)
-                    .clip(RoundedCornerShape(50))
-                    .then(if (on) Modifier.background(Brush.verticalGradient(listOf(b.top, b.bottom))) else Modifier)
-                    .clickable { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, fontWeight = FontWeight.Medium, letterSpacing = 0.05.em,
-                    color = if (on) b.content else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        val tab = maxWidth / options.size
+        val x by animateDpAsState(tab * selected, spring(dampingRatio = 0.8f, stiffness = 500f), label = "tab")
+        Box(Modifier.offset(x = x).width(tab).fillMaxHeight().clip(RoundedCornerShape(50)).background(KeyBlack))
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, label ->
+                val on = i == selected
+                val color by animateColorAsState(if (on) Color.White else ink.copy(alpha = 0.7f), tween(200), label = "text")
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            if (!on) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onSelect(i) }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, fontWeight = FontWeight.Medium, letterSpacing = 0.02.em, color = color) }
             }
         }
     }

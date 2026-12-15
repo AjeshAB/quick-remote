@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -94,10 +95,10 @@ fun App(
                 title = { StatusTitle(state) },
                 actions = {
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp, glow = 4.dp)
+                        RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 44.dp, iconSize = 24.dp)
                         var menu by remember { mutableStateOf(false) }
                         Box {
-                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp, glow = 4.dp)
+                            RoundKey(R.drawable.ic_more, "More", onClick = { menu = true }, size = 44.dp, iconSize = 24.dp)
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(20.dp)) {
                                 DropdownMenuItem(
                                     text = { Text("Add widget") },
@@ -142,7 +143,13 @@ fun App(
     } }
 
     if (sheet) {
-        ModalBottomSheet(onDismissRequest = { sheet = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(
+            onDismissRequest = { sheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = LocalRemote.current.body.first(), // the remote's metal, as on the main screen
+            contentColor = LocalRemote.current.ink,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = LocalRemote.current.ink.copy(alpha = 0.3f)) },
+        ) {
             ConnectSheet(state, controller)
         }
     }

@@ -11,4 +11,6 @@
     <string name="sc_power">Power</string>
     <string name="sc_power_long">TV power</string>
     <string name="quick_remote">Quick Remote</string>
+    <string name="a11y_shortcut_summary">Open the TV remote over any app</string>
+    <string name="a11y_shortcut_description">Opens the WidgetRemote mini remote over whatever is on screen, to control the Jio set-top box on your Wi‑Fi. Assign it to the accessibility button, the volume-key shortcut or a gesture.</string>
 </resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets Settings > Accessibility assign the mini remote to an accessibility shortcut: the accessibility button,
+     holding both volume keys, or a gesture (two-finger double / triple tap where the phone offers it). -->
+<accessibility-shortcut-target xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/a11y_shortcut_description"
+    android:summary="@string/a11y_shortcut_summary"
+    android:settingsActivity="com.widgetremote.MainActivity" />

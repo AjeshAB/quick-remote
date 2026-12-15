@@ -82,16 +82,17 @@ class RemoteWidget : GlanceAppWidget() {
     private fun Content(box: SavedBox?, wifi: Boolean) {
         val context = LocalContext.current
         val size = LocalSize.current
-        val w = size.width - OUTER * 2
-        val h = size.height - OUTER * 2
-        val tall = minOf(w / 2.44f, h / 6.55f)
-        val wide = minOf(w / 4.64f, h / 4.25f)
-        val small = minOf(w / 2.44f, h / 3.3f)
+        // The silver body fills the whole widget; only a thin inner margin (INSET cells a side) around the keys.
+        val w = size.width
+        val h = size.height
+        val tall = minOf(w / (2f + 2 * INSET), h / (6.1f + 2 * INSET))
+        val wide = minOf(w / (4.2f + 2 * INSET), h / (3.8f + 2 * INSET))
+        val small = minOf(w / (2f + 2 * INSET), h / (2.85f + 2 * INSET))
         val openApp = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
         val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k), isForegroundService = true) }
         val status = status(box, wifi, openApp)
 
-        Box(GlanceModifier.fillMaxSize().padding(OUTER), contentAlignment = Alignment.Center) {
+        run {
             when {
                 maxOf(tall, wide) < MIN_CELL -> Body(small) {
                     Strip(status, small * 2, small, tap)
@@ -118,12 +119,13 @@ class RemoteWidget : GlanceAppWidget() {
         }
     }
 
-    /** The silver body around the keys. */
+    /** The silver body: fills the widget edge to edge, keys centred in it. */
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         Column(
-            GlanceModifier.background(ImageProvider(R.drawable.wr_body)).cornerRadius(c * 0.5f).padding(c * 0.22f),
+            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.wr_body)).cornerRadius(c * 0.5f).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
         ) { content() }
     }
 
@@ -236,7 +238,7 @@ class RemoteWidget : GlanceAppWidget() {
     }
 
     companion object {
-        private val OUTER = 4.dp
+        private const val INSET = 0.1f // inner margin, in key cells
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
         private val INK = ColorProvider(Color(0xFF3A3A3C))

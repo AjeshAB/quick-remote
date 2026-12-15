@@ -163,7 +163,10 @@ private fun Body(c: Dp, content: @Composable () -> Unit) {
 @Composable
 private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, mute: Boolean = false) {
     Box(Modifier.size(width, c * 0.7f)) {
-        if (mute) Box(Modifier.align(Alignment.CenterStart)) { BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, c * 0.55f, onKey) }
+        // One-hand layout: Mute and Power centred over the key columns below them (Back; volume and Play).
+        if (mute) Box(Modifier.align(Alignment.CenterStart).width(c), contentAlignment = Alignment.Center) {
+            BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, c * 0.55f, onKey)
+        }
         val lit = LocalLed.current
         val colors = LocalRemote.current
         Box(
@@ -171,7 +174,10 @@ private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, mute: Boole
                 .shadow((6 * lit).dp, RoundedCornerShape(50), ambientColor = Color.White, spotColor = Color.White)
                 .clip(RoundedCornerShape(50)).background(lerp(colors.ledOff, Color.White, lit))
         )
-        PressArea(RemoteKey.POWER, onKey, Modifier.align(Alignment.CenterEnd).size(c * 0.55f), CircleShape) { down ->
+        PressArea(
+            RemoteKey.POWER, onKey,
+            Modifier.align(Alignment.CenterEnd).padding(end = if (mute) c * 0.225f else 0.dp).size(c * 0.55f), CircleShape,
+        ) { down ->
             val face by animateColorAsState(if (down) colors.powerFaceDown else colors.powerFace, tween(140), label = "power")
             Box(
                 Modifier.fillMaxSize().clip(CircleShape).background(face).border(1.2.dp, colors.powerRim, CircleShape),

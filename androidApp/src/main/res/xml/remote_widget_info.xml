@@ -4,6 +4,8 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewLayout="@layout/widget_preview"
+    android:previewImage="@drawable/wr_pad"
     android:minWidth="110dp"
     android:minHeight="270dp"
     android:minResizeWidth="110dp"

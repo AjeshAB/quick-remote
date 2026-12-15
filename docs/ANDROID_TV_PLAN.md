@@ -1,6 +1,6 @@
 # Android TV / Google TV support: plan
 
-Status: Phase A done (2026-12-15). Written 2026-12-15.
+Status: Phases A and B done (2026-12-15). Written 2026-12-15.
 
 ## 1. Goal
 

@@ -1,6 +1,14 @@
 package com.widgetremote.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -242,8 +250,9 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
         Spacer(Modifier.height(12.dp))
         ToggleTabs(listOf("Discover", "Enter IP"), tab, { tab = it }, Modifier.padding(horizontal = 24.dp))
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (tab == 0) DiscoverTab(state, c) else IpTab(state, c)
-            if (state.pairingIp != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (tab == 0) DiscoverTab(state, c, onEnterIp = { tab = 1 }) else IpTab(state, c)
+            // On Discover, a box's card shows its own pairing; the note is for an address typed in.
+            if (state.pairingIp != null && (tab == 1 || state.pairingIp !in state.found)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Text("Pairing with ${state.pairingIp}… a code flashes on the TV")
             }
@@ -253,25 +262,94 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
 }
 
 @Composable
-private fun DiscoverTab(state: RemoteState, c: RemoteController) {
+private fun DiscoverTab(state: RemoteState, c: RemoteController, onEnterIp: () -> Unit) {
     LaunchedEffect(Unit) { c.scan() } // opening the tab scans
-    if (state.scanning) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        Text("Looking for boxes on this Wi‑Fi…")
-    }
-    for (ip in state.found) {
-        val current = ip == state.box?.ip
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = { Text("Jio set-top box") },
-            supportingContent = { Text(if (current) "$ip · connected" else ip) },
-            leadingContent = { Icon(painterResource(R.drawable.ic_tv), null) },
-            trailingContent = {
-                if (!current) PillButton("Pair", { c.pair(ip) }, enabled = state.pairingIp == null)
-            },
+    val ink = LocalRemote.current.ink
+    val busy = state.scanning || state.pairingIp != null
+    Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Header: what was found, and a refresh key that spins while searching.
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val n = state.found.size
+                Text(
+                    when { state.scanning -> "Searching this Wi‑Fi…"; n == 0 -> "No boxes found"; n == 1 -> "1 box on this Wi‑Fi"; else -> "$n boxes on this Wi‑Fi" },
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    if (state.scanning) "This takes a few seconds" else "The phone and the box must share the Wi‑Fi",
+                    style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f),
+                )
+            }
+            RefreshKey(spinning = state.scanning, onClick = { if (!busy) c.scan() })
+        }
+        for (ip in state.found) BoxCard(
+            ip = ip,
+            current = ip == state.box?.ip,
+            pairing = ip == state.pairingIp,
+            canPair = state.pairingIp == null,
+            onPair = { c.pair(ip) },
         )
+        if (!state.scanning && state.found.isEmpty()) EmptyFound(onEnterIp)
     }
-    if (!state.scanning) PillButton("Scan again", c::scan, enabled = state.pairingIp == null)
+}
+
+/** A round black key with the refresh arrow; it turns while [spinning]. */
+@Composable
+private fun RefreshKey(spinning: Boolean, onClick: () -> Unit) {
+    val turn = rememberInfiniteTransition(label = "refresh")
+    val angle by turn.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
+    KeySurface(onClick, CircleShape, Modifier.size(44.dp)) {
+        Icon(painterResource(R.drawable.ic_refresh), "Search again", Modifier.size(22.dp).rotate(if (spinning) angle else 0f))
+    }
+}
+
+/** One box found: a TV badge, its name and address, and Pair / pairing / Connected at the right. */
+@Composable
+private fun BoxCard(ip: String, current: Boolean, pairing: Boolean, canPair: Boolean, onPair: () -> Unit) {
+    val ink = LocalRemote.current.ink
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(KeyBlack), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_tv), null, Modifier.size(22.dp), tint = Color.White)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Jio set-top box", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(ip, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f))
+        }
+        when {
+            current -> Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Color(0x2234C759)).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF34C759)))
+                Spacer(Modifier.width(6.dp))
+                Text("Connected", style = MaterialTheme.typography.labelLarge, color = Color(0xFF1E8E3E))
+            }
+            pairing -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = ink)
+            }
+            else -> PillButton("Pair", onPair, enabled = canPair)
+        }
+    }
+}
+
+/** Nothing found: say why it might be, and offer typing the address. */
+@Composable
+private fun EmptyFound(onEnterIp: () -> Unit) {
+    val ink = LocalRemote.current.ink
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(R.drawable.ic_tv), null, Modifier.size(36.dp), tint = ink.copy(alpha = 0.35f))
+        Spacer(Modifier.height(8.dp))
+        Text("Is the box on and on this Wi‑Fi?", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f))
+        Spacer(Modifier.height(14.dp))
+        PillButton("Enter IP instead", onEnterIp)
+    }
 }
 
 @Composable

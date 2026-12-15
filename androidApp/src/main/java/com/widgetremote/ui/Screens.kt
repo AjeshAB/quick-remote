@@ -63,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.widgetremote.R
@@ -154,10 +156,12 @@ fun App(
             )
         },
     ) { padding ->
-        // The controls sit in the middle of the screen; they scroll only when the screen is too short.
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+        // Portrait: the remote sits at the bottom, in reach of one thumb. Landscape (two hands): centred.
+        // It scrolls only when the screen is too short.
+        val portrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = if (portrait) Alignment.BottomCenter else Alignment.Center) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = if (portrait) 20.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

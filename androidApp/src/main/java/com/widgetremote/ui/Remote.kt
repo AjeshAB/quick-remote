@@ -88,7 +88,8 @@ val BODY_CORNER = 24.dp
 
 /**
  * The remote, sized to the screen. [c] is one key cell, as in the widget:
- *  - portrait:  Power, the clickpad, then Back | Home, Play | volume, Mute | volume
+ *  - portrait, laid out for one thumb (the app keeps it at the bottom of the screen): Mute and Power, rarely
+ *    used, on top; the clickpad where the thumb rests with volume beside it; Back | Home | Play along the bottom
  *  - landscape: the clickpad on the left, the two key columns on the right
  */
 @Composable
@@ -124,13 +125,21 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
             }
         }
     } else {
-        val c = minOf(w / 2.44f, h / 6.55f, 110.dp)
+        val c = minOf(w / 3.64f, h / 4.6f, 100.dp)
+        val width = c * 3.2f
         Body(c) {
-            PowerStrip(c * 2, c, onKey)
-            Spacer(Modifier.height(c * 0.15f))
-            ClickPad(c * 2, onKey)
+            PowerStrip(width, c, onKey, mute = true)
+            Spacer(Modifier.height(c * 0.2f))
+            Row(Modifier.width(width), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                ClickPad(c * 2, onKey)
+                Box(Modifier.size(c, c * 2), contentAlignment = Alignment.Center) { Rocker(c * 0.82f, c * 1.9f, onKey) }
+            }
             Spacer(Modifier.height(c * 0.25f))
-            Keys(c, onKey)
+            Row(Modifier.width(width), horizontalArrangement = Arrangement.SpaceBetween) {
+                Cell(c) { BlackKey(RemoteKey.BACK, R.drawable.wi_back, c * 0.82f, onKey) }
+                Cell(c) { BlackKey(RemoteKey.HOME, R.drawable.wi_home, c * 0.82f, onKey) }
+                Cell(c) { BlackKey(RemoteKey.PLAY_PAUSE, R.drawable.wi_play_pause, c * 0.82f, onKey) }
+            }
         }
     }
 }
@@ -150,10 +159,11 @@ private fun Body(c: Dp, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Top of the remote: an indicator slot in the middle, the small outlined Power at the right. */
+/** Top of the remote: an indicator slot in the middle, the small outlined Power at the right ([mute]: Mute at the left). */
 @Composable
-private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit) {
+private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, mute: Boolean = false) {
     Box(Modifier.size(width, c * 0.7f)) {
+        if (mute) Box(Modifier.align(Alignment.CenterStart)) { BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, c * 0.55f, onKey) }
         val lit = LocalLed.current
         val colors = LocalRemote.current
         Box(

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's "System default" look: these follow the phone's dark mode. -->
+<resources>
+    <item name="wr_body" type="drawable">@drawable/wr_body_light</item>
+    <item name="wr_power" type="drawable">@drawable/wr_power_light</item>
+    <item name="wi_power" type="drawable">@drawable/wi_power_light</item>
+    <item name="wr_key_down" type="drawable">@drawable/wr_key_down_light</item>
+</resources>

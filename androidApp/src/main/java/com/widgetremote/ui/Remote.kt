@@ -77,14 +77,11 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
 
-// The same remote as the widget: a silver body with matte-black keys and thin white icons.
+// The same remote as the widget: matte-black keys with thin white icons on a silver (light) or graphite (dark)
+// body; the body's colours come from [LocalRemote].
 private val KEY = Color(0xFF1C1C1E)
-private val KEY_DOWN = Color(0xFF3A3A3C)
 private val PAD_CENTER = Color(0xFF121214)
 private val PAD_EDGE = Color(0xFF2E2E31)
-private val SILVER = Brush.verticalGradient(listOf(Color(0xFFF4F4F5), Color(0xFFD9DADC), Color(0xFFA9AAAE)))
-private val POWER_FACE = Color(0xFFECECEE)
-private val POWER_RIM = Color(0xFF8E8E93)
 
 /** The remote body's corner radius, in the app and the widget. */
 val BODY_CORNER = 24.dp
@@ -141,8 +138,10 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
 @Composable
 private fun Body(c: Dp, content: @Composable () -> Unit) {
     val shape = ContinuousShape(BODY_CORNER) // continuous (squircle) corners, fixed radius
+    val colors = LocalRemote.current
     Column(
-        Modifier.shadow(24.dp, shape).clip(shape).background(SILVER).border(1.dp, Color(0x33000000), shape).padding(c * 0.22f),
+        Modifier.shadow(24.dp, shape).clip(shape).background(Brush.verticalGradient(colors.body))
+            .border(1.dp, colors.edge, shape).padding(c * 0.22f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { content() }
 }
@@ -152,17 +151,18 @@ private fun Body(c: Dp, content: @Composable () -> Unit) {
 private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit) {
     Box(Modifier.size(width, c * 0.7f)) {
         val lit = LocalLed.current
+        val colors = LocalRemote.current
         Box(
             Modifier.align(Alignment.Center).size(c * 0.12f, 4.dp)
                 .shadow((6 * lit).dp, RoundedCornerShape(50), ambientColor = Color.White, spotColor = Color.White)
-                .clip(RoundedCornerShape(50)).background(lerp(Color(0xFF2C2C2E), Color.White, lit))
+                .clip(RoundedCornerShape(50)).background(lerp(colors.ledOff, Color.White, lit))
         )
         PressArea(RemoteKey.POWER, onKey, Modifier.align(Alignment.CenterEnd).size(c * 0.55f), CircleShape) { down ->
-            val face by animateColorAsState(if (down) Color(0xFFD1D1D6) else POWER_FACE, tween(140), label = "power")
+            val face by animateColorAsState(if (down) colors.powerFaceDown else colors.powerFace, tween(140), label = "power")
             Box(
-                Modifier.fillMaxSize().clip(CircleShape).background(face).border(1.2.dp, POWER_RIM, CircleShape),
+                Modifier.fillMaxSize().clip(CircleShape).background(face).border(1.2.dp, colors.powerRim, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(c * 0.33f), tint = Color(0xFF3A3A3C)) }
+            ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(c * 0.33f), tint = colors.powerIcon) }
         }
     }
 }
@@ -191,7 +191,7 @@ private fun Cell(c: Dp, content: @Composable () -> Unit) = Box(Modifier.size(c),
 @Composable
 private fun BlackKey(key: RemoteKey, icon: Int, size: Dp, onKey: (RemoteKey) -> Unit) {
     PressArea(key, onKey, Modifier.size(size), CircleShape) { down ->
-        val face by animateColorAsState(if (down) KEY_DOWN else KEY, tween(140), label = "key")
+        val face by animateColorAsState(if (down) LocalRemote.current.keyDown else KEY, tween(140), label = "key")
         Box(Modifier.fillMaxSize().clip(CircleShape).background(face), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(size * 0.42f), tint = Color.White)
         }
@@ -204,7 +204,7 @@ private fun Rocker(width: Dp, height: Dp, onKey: (RemoteKey) -> Unit) {
     Column(Modifier.size(width, height).clip(RoundedCornerShape(50)).background(KEY)) {
         for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
             PressArea(key, onKey, Modifier.size(width, height / 2), RoundedCornerShape(0), repeat = true, sink = false) { down ->
-                val face by animateColorAsState(if (down) KEY_DOWN else Color.Transparent, tween(140), label = "rocker")
+                val face by animateColorAsState(if (down) LocalRemote.current.keyDown else Color.Transparent, tween(140), label = "rocker")
                 Box(Modifier.fillMaxSize().background(face), contentAlignment = Alignment.Center) {
                     Icon(painterResource(icon), null, Modifier.size(width * 0.42f), tint = Color.White)
                 }
@@ -257,6 +257,7 @@ fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
         )) Box(Modifier.align(align).size(size / 4).semantics { role = Role.Button; contentDescription = key.label(); onClick { send(key); true } })
         Box(Modifier.align(Alignment.Center).size(size / 2).semantics { role = Role.Button; contentDescription = "OK"; onClick { send(RemoteKey.OK); true } })
 
+        val keyDown = LocalRemote.current.keyDown
         Canvas(Modifier.fillMaxSize()) {
             val r = this.size.minDimension / 2
             drawCircle(KEY, r)
@@ -275,7 +276,7 @@ fun ClickPad(size: Dp, onKey: (RemoteKey) -> Unit) {
                 drawCircle(Color.White, 2.5.dp.toPx(), center + Offset((kotlin.math.cos(a) * r * DOT).toFloat(), (kotlin.math.sin(a) * r * DOT).toFloat()))
             }
             val okLit = if (lit == RemoteKey.OK) glow.value else 0f
-            drawCircle(lerp(PAD_CENTER, KEY_DOWN, okLit), r * CENTER * okPress)
+            drawCircle(lerp(PAD_CENTER, keyDown, okLit), r * CENTER * okPress)
             drawCircle(PAD_EDGE, r * CENTER * okPress, style = Stroke(1.dp.toPx()))
         }
     }

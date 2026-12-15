@@ -23,7 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.ripple
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -58,9 +61,34 @@ private val DarkButtons = ButtonStyle(top = Color(0xFFFFFFFF), bottom = Color(0x
 
 val LocalButtons = staticCompositionLocalOf { LightButtons }
 
+/** The remote's own colours: silver with black keys in light, graphite with black keys in dark. */
+@Immutable
+data class RemoteColors(
+    val body: List<Color>, val edge: Color, val keyDown: Color, val ledOff: Color,
+    val powerFace: Color, val powerFaceDown: Color, val powerRim: Color, val powerIcon: Color,
+)
+
+private val SilverRemote = RemoteColors(
+    body = listOf(Color(0xFFF4F4F5), Color(0xFFD9DADC), Color(0xFFA9AAAE)), edge = Color(0x33000000),
+    keyDown = Color(0xFF3A3A3C), ledOff = Color(0xFF2C2C2E),
+    powerFace = Color(0xFFECECEE), powerFaceDown = Color(0xFFD1D1D6), powerRim = Color(0xFF8E8E93), powerIcon = Color(0xFF3A3A3C),
+)
+private val GraphiteRemote = RemoteColors(
+    body = listOf(Color(0xFF5C5C60), Color(0xFF434346), Color(0xFF2C2C2E)), edge = Color(0x26FFFFFF),
+    keyDown = Color(0xFF2E2E31), ledOff = Color(0xFF1C1C1E),
+    powerFace = Color(0xFF2C2C2E), powerFaceDown = Color(0xFF3A3A3C), powerRim = Color(0xFF636366), powerIcon = Color(0xFFE5E5EA),
+)
+
+val LocalRemote = staticCompositionLocalOf { SilverRemote }
+
 @Composable
-fun MonoTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MonoTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
+    // Status bar icons dark on the light theme, light on the dark one, whatever the phone's own setting.
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !dark }
+    }
     val colors = if (dark) darkColorScheme(
         primary = Color.White, onPrimary = Color.Black, background = Color.Black, onBackground = Color.White,
         surface = Color.Black, onSurface = Color.White, surfaceContainerLow = Color(0xFF121212),
@@ -72,7 +100,10 @@ fun MonoTheme(content: @Composable () -> Unit) {
         surfaceContainerHigh = Color(0xFFEDEDED), onSurfaceVariant = Color(0xFF5E5E5E), outline = Color(0xFF9E9E9E),
         secondaryContainer = Color(0xFFE6E6E6), onSecondaryContainer = Color.Black,
     )
-    CompositionLocalProvider(LocalButtons provides if (dark) DarkButtons else LightButtons) {
+    CompositionLocalProvider(
+        LocalButtons provides if (dark) DarkButtons else LightButtons,
+        LocalRemote provides if (dark) GraphiteRemote else SilverRemote,
+    ) {
         MaterialTheme(colorScheme = colors, content = content)
     }
 }

@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -62,7 +64,13 @@ import com.widgetremote.remote.RemoteKey
 /** The remote is always the home screen. + opens the connect sheet: Discover (scans by itself) or Enter IP. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> Unit) {
+fun App(
+    controller: RemoteController,
+    openConnect: Boolean,
+    onAddWidget: () -> Unit,
+    theme: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+) {
     val state by controller.state.collectAsState()
     var sheet by rememberSaveable { mutableStateOf(openConnect) }
 
@@ -94,6 +102,16 @@ fun App(controller: RemoteController, openConnect: Boolean, onAddWidget: () -> U
                                     leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
                                     enabled = state.box != null,
                                     onClick = { menu = false; controller.forget() },
+                                )
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                                Text(
+                                    "Theme", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                for (mode in ThemeMode.entries) DropdownMenuItem(
+                                    text = { Text(mode.label) },
+                                    leadingIcon = { RadioButton(selected = mode == theme, onClick = null) },
+                                    onClick = { menu = false; onTheme(mode) },
                                 )
                             }
                         }

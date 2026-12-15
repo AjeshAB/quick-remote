@@ -53,7 +53,10 @@ import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
 import com.widgetremote.store.AndroidBoxStore
 import com.widgetremote.store.SavedBox
+import com.widgetremote.ui.Appearance
 import com.widgetremote.ui.BODY_CORNER
+import com.widgetremote.ui.ThemeMode
+import androidx.glance.color.ColorProvider as DayNight
 import com.widgetremote.ui.label
 
 /**
@@ -67,7 +70,10 @@ class RemoteWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         // Read inside the content: each update() recomposes it, so the box, Wi‑Fi and pressed key stay current.
-        provideContent { Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key) }
+        provideContent {
+            look = Look.of(Appearance.load(context))
+            Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
+        }
     }
 
     /**
@@ -120,6 +126,9 @@ class RemoteWidget : GlanceAppWidget() {
         }
     }
 
+    /** The light, dark or follow-the-phone look, chosen in the app (set at the top of [provideGlance]). */
+    private var look = Look.SYSTEM
+
     /** The key drawn pressed in this composition (set from [WidgetPress] at the top of [Content]). */
     private var down: RemoteKey? = null
 
@@ -127,7 +136,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         Column(
-            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.wr_body)).cornerRadius(BODY_CORNER).padding(c * INSET),
+            GlanceModifier.fillMaxSize().background(ImageProvider(look.body)).cornerRadius(BODY_CORNER).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
@@ -170,15 +179,15 @@ class RemoteWidget : GlanceAppWidget() {
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
                     if (textWidth > 150.dp) status.long else status.short,
-                    style = TextStyle(color = INK, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1,
+                    style = TextStyle(color = look.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1,
                 )
             }
             Spacer(GlanceModifier.width(8.dp))
             Box(
-                GlanceModifier.size(power).background(ImageProvider(R.drawable.wr_power)).cornerRadius(power / 2).clickable(tap(RemoteKey.POWER), NO_RIPPLE)
+                GlanceModifier.size(power).background(ImageProvider(look.power)).cornerRadius(power / 2).clickable(tap(RemoteKey.POWER), NO_RIPPLE)
                     .semantics { contentDescription = "Power" },
                 contentAlignment = Alignment.Center,
-            ) { Image(ImageProvider(R.drawable.wi_power), null, GlanceModifier.size(power * 0.6f)) }
+            ) { Image(ImageProvider(look.powerIcon), null, GlanceModifier.size(power * 0.6f)) }
         }
     }
 
@@ -242,7 +251,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Key(key: RemoteKey, icon: Int, tap: (RemoteKey) -> Action, size: Dp) {
         Box(
-            GlanceModifier.size(size).background(ImageProvider(if (key == down) R.drawable.wr_key_down else R.drawable.wr_key)).cornerRadius(size / 2).clickable(tap(key), NO_RIPPLE)
+            GlanceModifier.size(size).background(ImageProvider(if (key == down) look.keyDown else R.drawable.wr_key)).cornerRadius(size / 2).clickable(tap(key), NO_RIPPLE)
                 .semantics { contentDescription = key.label() },
             contentAlignment = Alignment.Center,
         ) { Image(ImageProvider(icon), null, GlanceModifier.size(size * 0.42f)) }
@@ -252,7 +261,6 @@ class RemoteWidget : GlanceAppWidget() {
         private const val INSET = 0.1f // inner margin, in key cells
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
-        private val INK = ColorProvider(Color(0xFF3A3A3C))
         private val PRESSED = ColorProvider(Color(0x33FFFFFF))
         private val CLEAR = ColorProvider(Color.Transparent)
         private val NO_RIPPLE = R.drawable.wr_no_ripple // keys light up themselves; no default ripple
@@ -273,6 +281,21 @@ class RemoteWidget : GlanceAppWidget() {
                 Toast.makeText(context, "Long-press the home screen → Widgets → WidgetRemote", Toast.LENGTH_LONG).show()
             }
         }
+    }
+}
+
+/**
+ * The widget's drawables and text colour for each [ThemeMode]. "System default" uses resources that have a
+ * night variant, and a day/night text colour, so the launcher switches them with the phone's dark mode.
+ */
+private class Look(val body: Int, val power: Int, val powerIcon: Int, val keyDown: Int, val ink: ColorProvider) {
+    companion object {
+        private val INK_LIGHT = Color(0xFF3A3A3C)
+        private val INK_DARK = Color(0xFFE5E5EA)
+        val LIGHT = Look(R.drawable.wr_body_light, R.drawable.wr_power_light, R.drawable.wi_power_light, R.drawable.wr_key_down_light, ColorProvider(INK_LIGHT))
+        val DARK = Look(R.drawable.wr_body_dark, R.drawable.wr_power_dark, R.drawable.wi_power_dark, R.drawable.wr_key_down_dark, ColorProvider(INK_DARK))
+        val SYSTEM = Look(R.drawable.wr_body, R.drawable.wr_power, R.drawable.wi_power, R.drawable.wr_key_down, DayNight(day = INK_LIGHT, night = INK_DARK))
+        fun of(mode: ThemeMode) = when (mode) { ThemeMode.SYSTEM -> SYSTEM; ThemeMode.LIGHT -> LIGHT; ThemeMode.DARK -> DARK }
     }
 }
 

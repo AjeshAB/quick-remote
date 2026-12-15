@@ -4,7 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.widgetremote.ui.App
+import com.widgetremote.ui.Appearance
+import com.widgetremote.widget.WifiWatch
 import com.widgetremote.ui.MonoTheme
 import com.widgetremote.widget.RemoteWidget
 
@@ -14,8 +20,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MonoTheme {
-                App(vm.controller, openConnect = intent.getBooleanExtra(EXTRA_CONNECT, false), onAddWidget = { RemoteWidget.requestPin(this) })
+            var theme by remember { mutableStateOf(Appearance.load(this)) }
+            MonoTheme(theme) {
+                App(
+                    vm.controller,
+                    openConnect = intent.getBooleanExtra(EXTRA_CONNECT, false),
+                    onAddWidget = { RemoteWidget.requestPin(this) },
+                    theme = theme,
+                    onTheme = { mode ->
+                        theme = mode
+                        Appearance.save(this, mode)
+                        WifiWatch.refresh(this) // the widget takes the new look
+                    },
+                )
             }
         }
     }

@@ -81,6 +81,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -331,6 +332,10 @@ private fun StatusTitle(state: RemoteState, c: RemoteController, onConnect: () -
 @Composable
 private fun ConnectSheet(state: RemoteState, c: RemoteController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Searches when the sheet opens and every 30 s while it is open; switching tabs doesn't restart it.
+    LaunchedEffect(Unit) {
+        while (true) { c.scan(); delay(30_000) }
+    }
     Column(Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(bottom = 24.dp)) {
         Text("Connect to TV", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
         Spacer(Modifier.height(12.dp))
@@ -355,7 +360,6 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
 
 @Composable
 private fun DiscoverTab(state: RemoteState, c: RemoteController, onEnterIp: () -> Unit) {
-    LaunchedEffect(Unit) { c.scan() } // opening the tab scans
     val ink = LocalRemote.current.ink
     val busy = state.scanning || state.pairing != null
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -364,11 +368,11 @@ private fun DiscoverTab(state: RemoteState, c: RemoteController, onEnterIp: () -
             Column(Modifier.weight(1f)) {
                 val n = state.found.size
                 Text(
-                    when { state.scanning -> "Searching this Wi‑Fi…"; n == 0 -> "No TVs found"; n == 1 -> "1 TV on this Wi‑Fi"; else -> "$n TVs on this Wi‑Fi" },
+                    when { state.scanning && n == 0 -> "Searching this Wi‑Fi…"; n == 0 -> "No TVs found"; n == 1 -> "1 TV on this Wi‑Fi"; else -> "$n TVs on this Wi‑Fi" },
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (state.scanning) "This takes a few seconds" else "Google TV, Android TV and Jio boxes on this Wi‑Fi",
+                    if (state.scanning) (if (n == 0) "This takes a few seconds" else "Looking for more…") else "Google TV, Android TV and Jio boxes on this Wi‑Fi",
                     style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f),
                 )
             }

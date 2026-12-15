@@ -41,6 +41,26 @@ class RemoteControllerTest {
         assertEquals(false, c.state.value.scanning)
     }
 
+    @Test fun listStaysWhileSearchingAndDropsATvOnlyAfterTwoMisses() = runTest {
+        val c = controller()
+        c.scan(); advanceUntilIdle()
+        val first = c.state.value.found
+        assertEquals(2, first.size)
+
+        atv.on = false
+        c.scan()
+        assertEquals(first, c.state.value.found) // not emptied while searching
+        advanceUntilIdle()
+        assertEquals(first, c.state.value.found) // missed once: kept, same place
+
+        c.scan(); advanceUntilIdle()
+        assertEquals(listOf(DeviceKind.JIO), c.state.value.found.map { it.kind }) // missed twice: dropped
+
+        atv.on = true
+        c.scan(); advanceUntilIdle()
+        assertEquals(listOf(DeviceKind.JIO, DeviceKind.ANDROID_TV), c.state.value.found.map { it.kind }) // back, at the end
+    }
+
     @Test fun scanWithNothingSaysSo() = runTest {
         box.on = false; atv.on = false
         val c = controller()

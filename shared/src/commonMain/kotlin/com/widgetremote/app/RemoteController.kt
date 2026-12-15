@@ -68,6 +68,8 @@ class RemoteController(
     val state: StateFlow<RemoteState> = _state
 
     private var busy: Job? = null
+    private var scanJob: Job? = null
+    private val misses = HashMap<Pair<DeviceKind, String>, Int>()
     private var started = false
 
     // Android TV: the live control session, and a pairing waiting for its code.
@@ -99,16 +101,33 @@ class RemoteController(
         }
     }
 
-    /** Looks for both kinds at once: Jio boxes by UDP broadcast, Android TVs by mDNS. */
+    /**
+     * Looks for both kinds at once: Jio boxes by UDP broadcast, Android TVs by mDNS. The list stays up while it
+     * searches: TVs keep their place, new ones are added at the end, and one is dropped only after it is missed by
+     * [MISSES_TO_DROP] searches in a row (mDNS answers now and then go missing). Runs beside pairing, never during
+     * code entry.
+     */
     fun scan() {
+        if (scanJob?.isActive == true || _state.value.pairing != null) return
         val jioReady = link.open()
-        job {
-            _state.update { it.copy(scanning = true, found = emptyList(), message = null) }
-            val found = coroutineScope {
+        scanJob = scope.launch {
+            _state.update { it.copy(scanning = true, message = null) }
+            val seen = coroutineScope {
                 val tvs = async { atv?.discover().orEmpty().map { Found(DeviceKind.ANDROID_TV, it.name, it.host, it.port) } }
                 val boxes = async { if (jioReady) jio.scan().map { Found(DeviceKind.JIO, "Jio box", it, JIO_PORT) } else emptyList() }
                 tvs.await() + boxes.await()
             }
+            val key = { f: Found -> f.kind to f.host }
+            val seenKeys = seen.map(key).toSet()
+            val kept = _state.value.found.mapNotNull { old ->
+                if (key(old) in seenKeys) { misses.remove(key(old)); seen.first { key(it) == key(old) } }
+                else {
+                    val n = (misses[key(old)] ?: 0) + 1
+                    misses[key(old)] = n
+                    old.takeIf { n < MISSES_TO_DROP }
+                }
+            }
+            val found = kept + seen.filter { f -> kept.none { key(it) == key(f) } }
             _state.update {
                 it.copy(scanning = false, found = found, message = when {
                     found.isNotEmpty() -> null
@@ -333,5 +352,6 @@ class RemoteController(
         private const val KEY_WAIT_MS = 5000L
         private const val RETRIES = 3
         private const val RETRY_MS = 2000L
+        const val MISSES_TO_DROP = 2
     }
 }

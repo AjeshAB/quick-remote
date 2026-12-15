@@ -77,6 +77,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.widgetremote.R
+import com.widgetremote.tile.ShortcutActivity
 import com.widgetremote.tile.requestRemoteTile
 import com.widgetremote.app.BoxStatus
 import com.widgetremote.app.RemoteController
@@ -199,6 +200,9 @@ private fun MoreSheet(
             PillButton("Add to Quick Settings", { requestRemoteTile(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_tv)
         }
         Spacer(Modifier.height(24.dp))
+        SectionLabel("Quick Remote in app list")
+        QuickRemoteToggle()
+        Spacer(Modifier.height(20.dp))
         SectionLabel("Remote")
         ToggleTabs(RemoteMode.entries.map { it.label }, remote.ordinal, { onRemote(RemoteMode.entries[it]) })
         Spacer(Modifier.height(20.dp))
@@ -210,6 +214,22 @@ private fun MoreSheet(
             style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.5f),
         )
     }
+}
+
+/**
+ * Shows or hides the "Quick Remote" app-list entry. Gestures that open an app (One UI side button double press,
+ * Pixel Quick Tap, back-tap tools) can then open the mini remote.
+ */
+@Composable
+private fun QuickRemoteToggle() {
+    val context = LocalContext.current
+    var shown by remember { mutableStateOf(ShortcutActivity.quickRemoteShown(context)) }
+    ToggleTabs(listOf("Off", "On"), if (shown) 1 else 0, { shown = it == 1; ShortcutActivity.showQuickRemote(context, shown) })
+    Text(
+        "Pick “Quick Remote” for a double press of the side button or a back double-tap to open the mini remote.",
+        Modifier.padding(start = 4.dp, top = 6.dp),
+        style = MaterialTheme.typography.bodySmall, color = LocalRemote.current.ink.copy(alpha = 0.6f),
+    )
 }
 
 @Composable

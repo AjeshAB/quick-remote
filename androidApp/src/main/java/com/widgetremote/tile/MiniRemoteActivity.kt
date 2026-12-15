@@ -68,7 +68,7 @@ class MiniRemoteActivity : ComponentActivity() {
                             Spacer(Modifier.size(10.dp))
                             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                             // Open the full app (for connecting, settings, the classic layout).
-                            RoundKey(R.drawable.ic_tv, "Open app", onClick = { openApp(state.box == null) }, size = 40.dp, iconSize = 20.dp)
+                            RoundKey(R.drawable.ic_open_full, "Open app", onClick = { openApp(state.box == null) }, size = 40.dp, iconSize = 20.dp)
                         }
                         Spacer(Modifier.size(8.dp))
                         RemoteLayout(onKey = { key -> if (state.box == null) openApp(true) else vm.controller.press(key) }, oneHand = true)

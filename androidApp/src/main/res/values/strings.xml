@@ -2,4 +2,13 @@
     <string name="app_name">WidgetRemote</string>
     <string name="widget_name">TV remote</string>
     <string name="widget_description">D-pad, OK, Back, Home, volume and power for your Jio box over Wi‑Fi</string>
+    <string name="sc_mini">Mini remote</string>
+    <string name="sc_mini_long">Open the mini remote</string>
+    <string name="sc_play">Play / Pause</string>
+    <string name="sc_play_long">Play or pause on the TV</string>
+    <string name="sc_mute">Mute</string>
+    <string name="sc_mute_long">Mute the TV</string>
+    <string name="sc_power">Power</string>
+    <string name="sc_power_long">TV power</string>
+    <string name="quick_remote">Quick Remote</string>
 </resources>

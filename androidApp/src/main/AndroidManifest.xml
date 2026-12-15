@@ -13,6 +13,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Home screen remote: sends keys over Wi‑Fi by itself, no running app needed. -->
@@ -32,7 +33,7 @@
         <service android:name=".widget.WidgetCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".widget.KeyService" android:exported="false" android:foregroundServiceType="shortService" />
         <!-- Quick Settings (control center): the mini remote, and one-key tiles. -->
-        <activity android:name=".tile.MiniRemoteActivity" android:exported="false" android:theme="@style/Theme.WidgetRemote.Overlay"
+        <activity android:name=".tile.MiniRemoteActivity" android:exported="true" android:theme="@style/Theme.WidgetRemote.Overlay"
             android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
         <service android:name=".tile.RemoteTile" android:exported="true" android:label="TV Remote" android:icon="@drawable/ic_tv"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
@@ -50,5 +51,17 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <!-- App shortcuts that send a key run here, with no screen. -->
+        <activity android:name=".tile.ShortcutActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
+        <!-- "Quick Remote" in the app list (off until turned on in Settings): opens the mini remote, so gestures
+             that open an app (side button double press, back tap) can open it. -->
+        <activity-alias android:name="com.widgetremote.QuickRemote" android:targetActivity=".tile.MiniRemoteActivity"
+            android:label="@string/quick_remote" android:exported="true" android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

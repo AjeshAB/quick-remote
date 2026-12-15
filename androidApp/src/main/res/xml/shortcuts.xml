@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: the mini remote and one-key actions (they can be pinned to the home screen). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="mini" android:enabled="true" android:icon="@drawable/ic_tv"
+        android:shortcutShortLabel="@string/sc_mini" android:shortcutLongLabel="@string/sc_mini_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="com.widgetremote" android:targetClass="com.widgetremote.tile.MiniRemoteActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="play" android:enabled="true" android:icon="@drawable/ic_play_pause"
+        android:shortcutShortLabel="@string/sc_play" android:shortcutLongLabel="@string/sc_play_long">
+        <intent android:action="android.intent.action.VIEW" android:data="widgetremote://key/PLAY_PAUSE"
+            android:targetPackage="com.widgetremote" android:targetClass="com.widgetremote.tile.ShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="mute" android:enabled="true" android:icon="@drawable/ic_mute"
+        android:shortcutShortLabel="@string/sc_mute" android:shortcutLongLabel="@string/sc_mute_long">
+        <intent android:action="android.intent.action.VIEW" android:data="widgetremote://key/MUTE"
+            android:targetPackage="com.widgetremote" android:targetClass="com.widgetremote.tile.ShortcutActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="power" android:enabled="true" android:icon="@drawable/ic_power"
+        android:shortcutShortLabel="@string/sc_power" android:shortcutLongLabel="@string/sc_power_long">
+        <intent android:action="android.intent.action.VIEW" android:data="widgetremote://key/POWER"
+            android:targetPackage="com.widgetremote" android:targetClass="com.widgetremote.tile.ShortcutActivity" />
+    </shortcut>
+</shortcuts>

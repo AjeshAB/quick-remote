@@ -11,6 +11,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -43,6 +47,9 @@ class KeyService : Service() {
         val box = store.load()
         val wifi = WifiWatch.connected(this)
         if (wifi != lastWifi) { lastWifi = wifi; WifiWatch.refresh(this) } // the widget shows the change at once
+        // A click for each key; a double buzz when it can't go anywhere. Runs after startForeground: Android
+        // ignores touch vibrations from apps in the background.
+        if (key != null && box != null) buzz(if (wifi) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
         if (!wifi) {
             Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
         } else if (key != null && box != null) {
@@ -62,6 +69,19 @@ class KeyService : Service() {
             Thread.sleep(RETRY_GAP_MS)
         }
         Log.w(TAG, "gave up sending to $ip")
+    }
+
+    private fun buzz(effect: Int) {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+        if (vibrator?.hasVibrator() != true) return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 33) {
+                vibrator.vibrate(VibrationEffect.createPredefined(effect), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+            } else {
+                vibrator.vibrate(VibrationEffect.createPredefined(effect))
+            }
+        }.onFailure { Log.w(TAG, "vibrate: $it") }
     }
 
     // Short services may run 3 minutes at most; we stop long before, but end cleanly if ever reached.

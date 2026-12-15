@@ -50,6 +50,7 @@ class AndroidAtvTransport(context: Context) : AtvTransport {
 
     override suspend fun open(host: String, port: Int, pin: String?, timeoutMs: Int): AtvLink? = withContext(Dispatchers.IO) {
         runCatching {
+            certificate() // makes the key on first use, before the handshake asks for it
             val trust = CapturingTrust()
             val ssl = SSLContext.getInstance("TLS").apply { init(arrayOf(KeyStoreKeys()), arrayOf(trust), null) }
             val raw = Socket().apply { connect(InetSocketAddress(host, port), timeoutMs); tcpNoDelay = true }
@@ -66,7 +67,7 @@ class AndroidAtvTransport(context: Context) : AtvTransport {
                 return@runCatching null
             }
             link
-        }.onFailure { Log.w(TAG, "open $host:$port failed: $it") }.getOrNull()
+        }.onFailure { Log.w(TAG, "open $host:$port failed", it) }.getOrNull()
     }
 
     // ---- the phone's key and certificate, in the AndroidKeyStore ----
@@ -100,7 +101,10 @@ class AndroidAtvTransport(context: Context) : AtvTransport {
     private inner class KeyStoreKeys : X509KeyManager {
         override fun chooseClientAlias(keyType: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?) = ALIAS
         override fun getCertificateChain(alias: String?): Array<X509Certificate> = arrayOf(certificate())
-        override fun getPrivateKey(alias: String?): PrivateKey = keyStore().getKey(ALIAS, null) as PrivateKey
+        override fun getPrivateKey(alias: String?): PrivateKey {
+            certificate()
+            return keyStore().getKey(ALIAS, null) as PrivateKey
+        }
         override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?) = arrayOf(ALIAS)
         override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
         override fun chooseServerAlias(keyType: String?, issuers: Array<out Principal>?, socket: Socket?): String? = null

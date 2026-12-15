@@ -12,7 +12,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
-import com.widgetremote.store.AndroidBoxStore
+import com.widgetremote.store.AndroidDeviceStore
 import com.widgetremote.widget.KeyService
 
 /**
@@ -28,7 +28,7 @@ abstract class KeyTile(private val key: RemoteKey) : TileService() {
     override fun onStartListening() = qsTile.show(this, subtitle = boxSubtitle(this))
 
     override fun onClick() {
-        if (AndroidBoxStore(this).load() == null) return openActivity(this, MiniRemoteActivity::class.java)
+        if (AndroidDeviceStore(this).active() == null) return openActivity(this, MiniRemoteActivity::class.java)
         // A tile tap counts as the user's own action, so the short foreground service may start; if the phone
         // refuses anyway, open the mini remote instead so the press isn't lost silently.
         runCatching { ContextCompat.startForegroundService(this, KeyService.intent(this, key)) }
@@ -41,11 +41,11 @@ class MuteTile : KeyTile(RemoteKey.MUTE)
 class PowerTile : KeyTile(RemoteKey.POWER)
 
 /** "Jio box" when one is saved, "Not set up" otherwise (shown under the tile's name on Android 10+). */
-private fun boxSubtitle(context: Context) = if (AndroidBoxStore(context).load() != null) "Jio box" else "Not set up"
+private fun boxSubtitle(context: Context) = AndroidDeviceStore(context).active()?.name ?: "Not set up"
 
 private fun Tile?.show(context: Context, subtitle: String) {
     this ?: return
-    state = if (AndroidBoxStore(context).load() != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    state = if (AndroidDeviceStore(context).active() != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) this.subtitle = subtitle
     updateTile()
 }

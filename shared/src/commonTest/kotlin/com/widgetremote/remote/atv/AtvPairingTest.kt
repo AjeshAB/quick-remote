@@ -23,7 +23,7 @@ class AtvPairingTest {
     }
 
     /** A TV that walks through pairing as Dining room TV did. */
-    private fun tv(secretStatus: Int = 200) = FakeTv { msg ->
+    private fun tv(secretStatus: Int = 200) = FakeTv(replies = { msg ->
         val m = parseProto(msg)
         listOf(
             when {
@@ -33,7 +33,7 @@ class AtvPairingTest {
                 else -> pairingReply(AtvMessages.SECRET_ACK, secretStatus)
             },
         )
-    }
+    })
 
     @Test fun pairsWithTheRightCode() = runTest {
         val tv = tv()
@@ -58,7 +58,7 @@ class AtvPairingTest {
     }
 
     @Test fun tvRefusingAtTheStart() = runTest {
-        val pairing = AtvPairing(FakeTv { listOf(pairingReply(AtvMessages.PAIRING_ACK, 400)) }, client, "Phone")
+        val pairing = AtvPairing(FakeTv(replies = { listOf(pairingReply(AtvMessages.PAIRING_ACK, 400)) }), client, "Phone")
         assertEquals(Step.Failed("The TV refused the pairing request (status 400)"), pairing.start())
     }
 }

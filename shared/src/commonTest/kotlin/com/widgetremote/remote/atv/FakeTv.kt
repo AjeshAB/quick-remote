@@ -6,6 +6,7 @@ import kotlinx.coroutines.channels.Channel
 /** An Android TV on a fake link: [replies] decides what it answers to each message the phone sends. */
 class FakeTv(
     override val serverKey: RsaPublicKey = RsaPublicKey(hexToBytes(SERVER_N), hexToBytes("010001")),
+    override val fingerprint: String = "FEEDFACE",
     private val replies: (ByteArray) -> List<ByteArray> = { emptyList() },
 ) : AtvLink {
     val sent = mutableListOf<ByteArray>()

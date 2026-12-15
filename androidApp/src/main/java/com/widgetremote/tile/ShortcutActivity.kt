@@ -9,7 +9,7 @@ import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.widgetremote.MainActivity
 import com.widgetremote.remote.RemoteKey
-import com.widgetremote.store.AndroidBoxStore
+import com.widgetremote.store.AndroidDeviceStore
 import com.widgetremote.widget.KeyService
 
 /**
@@ -21,7 +21,7 @@ class ShortcutActivity : Activity() {
         super.onCreate(savedInstanceState)
         val key = intent?.data?.lastPathSegment?.let { runCatching { RemoteKey.valueOf(it) }.getOrNull() }
         when {
-            AndroidBoxStore(this).load() == null ->
+            AndroidDeviceStore(this).active() == null ->
                 startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_CONNECT, true))
             key != null -> ContextCompat.startForegroundService(this, KeyService.intent(this, key))
         }

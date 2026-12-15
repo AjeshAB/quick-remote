@@ -24,6 +24,8 @@ import com.widgetremote.net.UdpOnce
 import com.widgetremote.remote.RemoteKey
 import com.widgetremote.remote.jio.JioMessages
 import com.widgetremote.store.AndroidBoxStore
+import com.widgetremote.store.AndroidDeviceStore
+import com.widgetremote.store.DeviceKind
 import java.util.concurrent.Executors
 
 /**
@@ -31,11 +33,15 @@ import java.util.concurrent.Executors
  * (APP_BACKGROUND), so a plain widget broadcast loses network a few minutes after the app leaves the screen.
  * A widget tap may start a foreground service, and a foreground service is let through: so each tap starts this
  * short service, which sends the key and stops itself a few seconds after the last tap.
+ *
+ * A Jio box gets one UDP packet per key; an Android TV gets the key over a TLS session ([AtvKeys]) that stays open
+ * until the service stops, so a burst of taps pays for one handshake.
  */
 class KeyService : Service() {
     private val sender = Executors.newSingleThreadExecutor() // keys leave in the order they were tapped
     private val main = Handler(Looper.getMainLooper())
     private val idle = Runnable { stopSelf() }
+    private var atv = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE else 0
@@ -43,13 +49,16 @@ class KeyService : Service() {
             .onFailure { Log.w(TAG, "startForeground failed: $it") }
 
         val key = intent?.getStringExtra(EXTRA_KEY)?.let { runCatching { RemoteKey.valueOf(it) }.getOrNull() }
-        val store = AndroidBoxStore(this)
-        val box = store.load()
+        val devices = AndroidDeviceStore(this)
+        val box = intent?.getStringExtra(EXTRA_DEVICE)?.let(devices::get) ?: devices.active()
         // Send first: vibration and the widget's lit key follow, so they never delay the key.
         val wifi = WifiWatch.connected(this)
-        if (wifi && key != null && box != null) {
-            val message = JioMessages.key(store.clientName, box.code, key)
-            sender.execute { send(box.ip, message) }
+        if (wifi && key != null && box != null) when (box.kind) {
+            DeviceKind.JIO -> {
+                val message = JioMessages.key(AndroidBoxStore(this).clientName, box.secret, key)
+                sender.execute { send(box.host, message) }
+            }
+            DeviceKind.ANDROID_TV -> { atv = true; AtvKeys.send(this, box, key) }
         }
         if (wifi != lastWifi) { lastWifi = wifi; WifiWatch.refresh(this) } // the widget shows the change at once
         // A click for each key; a double buzz when it can't go anywhere. Runs after startForeground: Android
@@ -58,9 +67,9 @@ class KeyService : Service() {
             buzz(if (wifi) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
             WidgetPress.flash(this, key)
         }
-        if (!wifi) Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
+        if (!wifi) Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the TV’s Wi‑Fi", Toast.LENGTH_SHORT).show()
         main.removeCallbacks(idle)
-        main.postDelayed(idle, IDLE_MS)
+        main.postDelayed(idle, if (atv) ATV_IDLE_MS else IDLE_MS)
         return START_NOT_STICKY
     }
 
@@ -92,6 +101,7 @@ class KeyService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacks(idle)
+        AtvKeys.close()
         sender.shutdown()
         super.onDestroy()
     }
@@ -120,14 +130,22 @@ class KeyService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_KEY = "key"
         private const val IDLE_MS = 4000L
+        private const val ATV_IDLE_MS = 10_000L // keeps the TLS session warm between taps
+        private const val EXTRA_DEVICE = "device"
         private const val RETRIES = 50
         private const val RETRY_GAP_MS = 30L
 
         /** What the widget last showed, so a tap redraws it only when Wi‑Fi changed. */
         @Volatile private var lastWifi: Boolean? = null
 
-        /** The intent a widget key starts; the data URI keeps one PendingIntent per key. */
-        fun intent(context: Context, key: RemoteKey): Intent =
-            Intent(context, KeyService::class.java).setData(Uri.parse("widgetremote://key/${key.name}")).putExtra(EXTRA_KEY, key.name)
+        /**
+         * The intent a key starts, for [device] (a saved TV's id) or the active TV when null. The data URI keeps one
+         * PendingIntent per key and TV.
+         */
+        fun intent(context: Context, key: RemoteKey, device: String? = null): Intent =
+            Intent(context, KeyService::class.java)
+                .setData(Uri.parse("widgetremote://key/${key.name}" + (device?.let { "/$it" } ?: "")))
+                .putExtra(EXTRA_KEY, key.name)
+                .apply { if (device != null) putExtra(EXTRA_DEVICE, device) }
     }
 }

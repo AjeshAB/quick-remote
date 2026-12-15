@@ -55,8 +55,8 @@ import androidx.glance.text.TextStyle
 import com.widgetremote.MainActivity
 import com.widgetremote.R
 import com.widgetremote.remote.RemoteKey
-import com.widgetremote.store.AndroidBoxStore
-import com.widgetremote.store.SavedBox
+import com.widgetremote.store.AndroidDeviceStore
+import com.widgetremote.store.SavedDevice
 import com.widgetremote.ui.Appearance
 import com.widgetremote.ui.BODY_CORNER
 import com.widgetremote.ui.ThemeMode
@@ -66,7 +66,8 @@ import com.widgetremote.ui.label
 /**
  * The home screen remote, styled as a silver remote with matte-black keys. Its layout follows the widget's size
  * (see [Content]). Each key starts [KeyService], which sends it over Wi‑Fi, so it works with the app closed.
- * The status shows when the phone is off Wi‑Fi (kept current by [WifiWatch]). With no box saved, a tap opens the app.
+ * The status shows when the phone is off Wi‑Fi (kept current by [WifiWatch]). With no TV saved, a tap opens the app.
+ * Each widget follows the app's active TV, or the TV picked in its Customize screen.
  */
 class RemoteWidget : GlanceAppWidget() {
     // Exact: draw for the widget's real size, so the keys grow with it instead of leaving empty space.
@@ -84,7 +85,9 @@ class RemoteWidget : GlanceAppWidget() {
                 WidgetBackground.METAL -> Look.of(style.theme ?: Appearance.load(context))
             }
             CompositionLocalProvider(LocalWidget provides Styled(look, style)) {
-                Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
+                val devices = AndroidDeviceStore(context)
+                val device = style.device?.let(devices::get) ?: devices.active()
+                Content(device, style.device?.takeIf { devices.get(it) != null }, WifiWatch.connected(context), WidgetPress.key)
             }
         }
     }
@@ -98,7 +101,7 @@ class RemoteWidget : GlanceAppWidget() {
      * Every layout has a status strip on top with Power at its right, like a real remote.
      */
     @Composable
-    private fun Content(box: SavedBox?, wifi: Boolean, pressed: RemoteKey?) {
+    private fun Content(box: SavedDevice?, pinned: String?, wifi: Boolean, pressed: RemoteKey?) {
         val context = LocalContext.current
         val size = LocalSize.current
         // The silver body fills the whole widget; only a thin inner margin (INSET cells a side) around the keys.
@@ -108,7 +111,7 @@ class RemoteWidget : GlanceAppWidget() {
         val wide = minOf(w / (4.2f + 2 * INSET), h / (3.8f + 2 * INSET))
         val small = minOf(w / (2f + 2 * INSET), h / (2.85f + 2 * INSET))
         val openApp = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
-        val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k), isForegroundService = true) }
+        val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k, pinned), isForegroundService = true) }
         val status = status(box, wifi, openApp)
         down = pressed
 
@@ -175,11 +178,11 @@ class RemoteWidget : GlanceAppWidget() {
 
     private class Status(val dot: ColorProvider, val short: String, val long: String, val action: Action)
 
-    private fun status(box: SavedBox?, wifi: Boolean, openApp: Action) = when {
+    private fun status(box: SavedDevice?, wifi: Boolean, openApp: Action) = when {
         box == null -> Status(GREY, "Not set up", "Not set up · tap to connect", openApp)
         !wifi -> Status(RED, "Wi‑Fi off", "Wi‑Fi off · disconnected",
             startActivityIntent(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))
-        else -> Status(GREEN, "Connected", "Jio box · ${box.ip}", openApp)
+        else -> Status(GREEN, box.name.takeIf { it.length <= 14 } ?: "Connected", "${box.name} · ${box.host}", openApp)
     }
 
     /** The status light and text, with the small outlined Power button at the right. */
@@ -292,7 +295,7 @@ class RemoteWidget : GlanceAppWidget() {
         private val GREY = ColorProvider(Color(0xFF8E8E93))
         private val CONNECT = ActionParameters.Key<Boolean>(MainActivity.EXTRA_CONNECT)
 
-        /** Redraw every widget (after the saved box or the Wi‑Fi changes). */
+        /** Redraw every widget (after the saved TVs or the Wi‑Fi change). */
         suspend fun refresh(context: Context) = RemoteWidget().updateAll(context)
 
         /** Ask the launcher to add the widget. */

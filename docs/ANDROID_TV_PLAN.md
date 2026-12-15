@@ -1,6 +1,6 @@
 # Android TV / Google TV support: plan
 
-Status: Phases A and B done (2026-12-15). Written 2026-12-15.
+Status: Phases A–E built (2026-12-15); on-phone pairing with Dining room TV not yet tried. Written 2026-12-15.
 
 ## 1. Goal
 

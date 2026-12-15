@@ -35,9 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.widgetremote.AppViewModel
 import com.widgetremote.MainActivity
 import com.widgetremote.R
-import com.widgetremote.app.BoxStatus
 import com.widgetremote.ui.Appearance
+import com.widgetremote.ui.Light
 import com.widgetremote.ui.LocalRemote
+import com.widgetremote.ui.statusLine
 import com.widgetremote.ui.MonoTheme
 import com.widgetremote.ui.RemoteLayout
 import com.widgetremote.ui.RoundKey
@@ -62,20 +63,16 @@ class MiniRemoteActivity : ComponentActivity() {
                 ) {
                     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val (dot, text) = when {
-                                state.box == null -> Color(0xFF8E8E93) to "Not connected"
-                                state.status == BoxStatus.ONLINE -> Color(0xFF34C759) to "Jio box · ${state.box?.ip}"
-                                state.status == BoxStatus.OFFLINE -> Color(0xFFFF3B30) to "Jio box · not answering"
-                                else -> Color(0xFF8E8E93) to "Jio box · checking…"
-                            }
+                            val (light, text) = statusLine(state)
+                            val dot = when (light) { Light.ON -> Color(0xFF34C759); Light.ERROR -> Color(0xFFFF3B30); Light.OFF -> Color(0xFF8E8E93) }
                             Spacer(Modifier.size(8.dp).clip(CircleShape).background(dot))
                             Spacer(Modifier.size(10.dp))
                             Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Status: $text" }, style = MaterialTheme.typography.titleSmall)
                             // Open the full app (for connecting, settings, the classic layout).
-                            RoundKey(R.drawable.ic_open_full, "Open app", onClick = { openApp(state.box == null) }, size = 48.dp, iconSize = 22.dp)
+                            RoundKey(R.drawable.ic_open_full, "Open app", onClick = { openApp(state.device == null) }, size = 48.dp, iconSize = 22.dp)
                         }
                         Spacer(Modifier.size(8.dp))
-                        RemoteLayout(onKey = { key -> if (state.box == null) openApp(true) else vm.controller.press(key) }, oneHand = true)
+                        RemoteLayout(onKey = { key -> if (state.device == null) openApp(true) else vm.controller.press(key) }, oneHand = true)
                     }
                 }
             }

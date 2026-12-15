@@ -2,8 +2,6 @@ package com.widgetremote.app
 
 import com.widgetremote.net.Datagram
 import com.widgetremote.net.UdpLink
-import com.widgetremote.store.BoxStore
-import com.widgetremote.store.SavedBox
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -34,11 +32,4 @@ class FakeBox(var ip: String = "192.168.1.54", val serial: String = "RFLSBF98077
         } ?: return
         flow.emit(Datagram(this.ip, reply))
     }
-}
-
-class MemoryStore(var box: SavedBox? = null) : BoxStore {
-    override fun load() = box
-    override fun save(box: SavedBox) { this.box = box }
-    override fun clear() { box = null }
-    override val clientName = "WidgetRemote-test"
 }

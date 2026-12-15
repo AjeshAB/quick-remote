@@ -27,12 +27,13 @@ import com.widgetremote.ui.LocalRemote
 import com.widgetremote.ui.MetalBackground
 import com.widgetremote.ui.MonoTheme
 import com.widgetremote.ui.PillButton
+import com.widgetremote.store.AndroidDeviceStore
 import com.widgetremote.ui.ThemeMode
 import com.widgetremote.ui.ToggleTabs
 
 /**
  * A widget's Customize screen: the launcher opens it from the widget's long-press menu (One UI, Nothing OS,
- * Pixel and others show it because the widget is "reconfigurable"). Theme, background and status line, per widget.
+ * Pixel and others show it because the widget is "reconfigurable"). Theme, background, status line and TV, per widget.
  */
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +68,18 @@ class WidgetConfigActivity : ComponentActivity() {
                         Spacer(Modifier.height(12.dp))
                         Label("Status line")
                         ToggleTabs(listOf("Show", "Hide"), if (style.status) 0 else 1, { style = style.copy(status = it == 0) })
+                        // Which TV the keys go to: the app's active TV, or always one TV (two widgets, two TVs).
+                        val devices = remember { AndroidDeviceStore(this@WidgetConfigActivity).all() }
+                        if (devices.size > 1) {
+                            Spacer(Modifier.height(12.dp))
+                            Label("TV")
+                            val choices = listOf<String?>(null) + devices.map { it.id }
+                            ToggleTabs(
+                                listOf("Active") + devices.map { it.name },
+                                choices.indexOf(style.device).coerceAtLeast(0),
+                                { style = style.copy(device = choices[it]) },
+                            )
+                        }
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             PillButton("Cancel", { finish() }, Modifier.weight(1f))

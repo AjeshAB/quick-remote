@@ -80,11 +80,22 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 import com.widgetremote.R
 import com.widgetremote.tile.ShortcutActivity
 import com.widgetremote.tile.requestRemoteTile
 import com.widgetremote.app.BoxStatus
+import com.widgetremote.app.Found
+import com.widgetremote.app.Pairing
+import com.widgetremote.store.DeviceKind
 import com.widgetremote.app.RemoteController
 import com.widgetremote.app.RemoteState
 import com.widgetremote.remote.RemoteKey
@@ -105,11 +116,11 @@ fun App(
     var sheet by rememberSaveable { mutableStateOf(openConnect) }
     var more by rememberSaveable { mutableStateOf(false) }
 
-    // A new pairing closes the sheet.
-    var lastBox by remember { mutableStateOf(state.box) }
-    LaunchedEffect(state.box) {
-        if (state.box != null && state.box != lastBox) sheet = false
-        lastBox = state.box
+    // A new pairing (or picking a paired TV in the list) closes the sheet.
+    var lastId by remember { mutableStateOf(state.device?.id) }
+    LaunchedEffect(state.device?.id) {
+        if (state.device != null && state.device?.id != lastId) sheet = false
+        lastId = state.device?.id
     }
 
     MetalBackground { Scaffold(
@@ -121,7 +132,7 @@ fun App(
                     containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent,
                     titleContentColor = LocalRemote.current.ink,
                 ),
-                title = { StatusTitle(state) },
+                title = { StatusTitle(state, controller, onConnect = { sheet = true }) },
                 actions = {
                     Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         RoundKey(R.drawable.ic_add, "Connect to TV", onClick = { sheet = true }, size = 48.dp, iconSize = 24.dp)
@@ -142,14 +153,14 @@ fun App(
             ) {
                 if (state.status == BoxStatus.OFFLINE) PillButton("Check again", controller::check)
                 if (!sheet) state.message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
-                RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) }, oneHand = remote == RemoteMode.ONE_HAND)
+                RemoteLayout(onKey = { key -> if (state.device == null) sheet = true else controller.press(key) }, oneHand = remote == RemoteMode.ONE_HAND)
             }
         }
     } }
 
     if (sheet) {
         ModalBottomSheet(
-            onDismissRequest = { sheet = false },
+            onDismissRequest = { sheet = false; if (state.pairing != null) controller.cancelPairing() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = LocalRemote.current.body.first(), // the remote's metal, as on the main screen
             contentColor = LocalRemote.current.ink,
@@ -168,9 +179,9 @@ fun App(
             dragHandle = { BottomSheetDefaults.DragHandle(color = LocalRemote.current.ink.copy(alpha = 0.3f)) },
         ) {
             MoreSheet(
-                hasBox = state.box != null,
+                state = state,
                 onAddWidget = { more = false; onAddWidget() },
-                onForget = { more = false; controller.forget() },
+                onForget = { controller.forget(it) },
                 remote = remote, onRemote = onRemote,
                 theme = theme, onTheme = onTheme,
             )
@@ -183,9 +194,9 @@ fun App(
 /** Widget and box actions, the remote layout and theme as toggle tabs, and the app's version at the bottom. */
 @Composable
 private fun MoreSheet(
-    hasBox: Boolean,
+    state: RemoteState,
     onAddWidget: () -> Unit,
-    onForget: () -> Unit,
+    onForget: (String) -> Unit,
     remote: RemoteMode,
     onRemote: (RemoteMode) -> Unit,
     theme: ThemeMode,
@@ -195,14 +206,27 @@ private fun MoreSheet(
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
         Text("Settings", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PillButton("Add widget", onAddWidget, Modifier.weight(1f), icon = R.drawable.ic_widgets)
-            PillButton("Forget box", onForget, Modifier.weight(1f), icon = R.drawable.ic_delete, enabled = hasBox)
-        }
+        PillButton("Add widget", onAddWidget, Modifier.fillMaxWidth(), icon = R.drawable.ic_widgets)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             val context = LocalContext.current
             Spacer(Modifier.height(12.dp))
             PillButton("Add to Quick Settings", { requestRemoteTile(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_tv)
+        }
+        if (state.devices.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            SectionLabel("Your TVs")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (d in state.devices) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                        Text(d.name + if (d.id == state.device?.id) " · in use" else "", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("${d.kind.label} · ${d.host}", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f))
+                    }
+                    PillButton("Forget", { onForget(d.id) }, icon = R.drawable.ic_delete)
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
         SectionLabel("Quick Remote in app list")
@@ -255,23 +279,49 @@ private fun appVersion(): String {
     }
 }
 
+/** The active TV and how it is. Tapping it lists the paired TVs to switch between, and connecting another. */
 @Composable
-private fun StatusTitle(state: RemoteState) {
-    val box = state.box
-    val (dot, text) = when {
-        box == null -> MaterialTheme.colorScheme.outline to "Not connected"
-        state.status == BoxStatus.ONLINE -> Color(0xFF4CAF50) to "Jio box · ${box.ip}"
-        state.status == BoxStatus.OFFLINE -> MaterialTheme.colorScheme.error to "Jio box · not answering"
-        else -> MaterialTheme.colorScheme.outline to "Jio box · checking…"
-    }
-    // Read as one item, and spoken again whenever it changes (connected, not answering…).
-    Row(
-        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = "Status: $text" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.size(10.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium)
+private fun StatusTitle(state: RemoteState, c: RemoteController, onConnect: () -> Unit) {
+    val (light, text) = statusLine(state)
+    val dot = when (light) { Light.ON -> Color(0xFF4CAF50); Light.ERROR -> MaterialTheme.colorScheme.error; Light.OFF -> MaterialTheme.colorScheme.outline }
+    var open by remember { mutableStateOf(false) }
+    val ink = LocalRemote.current.ink
+    Box {
+        // Read as one item, and spoken again whenever it changes (connected, not answering…).
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).clickable(enabled = state.device != null, onClickLabel = "Switch TV") { open = true }
+                .padding(vertical = 8.dp, horizontal = 4.dp)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = "Status: $text" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.size(10.dp))
+            Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (state.device != null) Icon(painterResource(R.drawable.ic_expand), null, Modifier.size(20.dp), tint = ink.copy(alpha = 0.6f))
+        }
+        DropdownMenu(open, { open = false }, containerColor = LocalRemote.current.body.first(), shape = RoundedCornerShape(20.dp)) {
+            for (d in state.devices) DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(d.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(d.kind.label, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f))
+                    }
+                },
+                leadingIcon = {
+                    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                        if (d.id == state.device?.id) Icon(painterResource(R.drawable.ic_check), "In use", Modifier.size(20.dp), tint = Color(0xFF34C759))
+                    }
+                },
+                onClick = { open = false; c.select(d.id) },
+                modifier = Modifier.semantics { selected = d.id == state.device?.id },
+            )
+            HorizontalDivider(color = ink.copy(alpha = 0.1f))
+            DropdownMenuItem(
+                text = { Text("Connect another TV", style = MaterialTheme.typography.titleSmall) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(24.dp)) },
+                onClick = { open = false; onConnect() },
+            )
+        }
     }
 }
 
@@ -283,13 +333,19 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
     Column(Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(bottom = 24.dp)) {
         Text("Connect to TV", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() })
         Spacer(Modifier.height(12.dp))
+        val pairing = state.pairing
+        if (pairing?.needsCode == true) {
+            // An Android TV is showing its code: only the code entry, until it pairs or is cancelled.
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { CodeEntry(pairing, c) }
+            return@Column
+        }
         ToggleTabs(listOf("Discover", "Enter IP"), tab, { tab = it }, Modifier.padding(horizontal = 24.dp))
         Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) DiscoverTab(state, c, onEnterIp = { tab = 1 }) else IpTab(state, c)
-            // On Discover, a box's card shows its own pairing; the note is for an address typed in.
-            if (state.pairingIp != null && (tab == 1 || state.pairingIp !in state.found)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // On Discover, a TV's card shows its own pairing; the note is for an address typed in.
+            if (pairing != null && (tab == 1 || state.found.none { it.host == pairing.target.host })) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Pairing with ${state.pairingIp}… a code flashes on the TV")
+                Text("Pairing with ${pairing.target.host}…")
             }
             state.message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error) }
         }
@@ -300,30 +356,34 @@ private fun ConnectSheet(state: RemoteState, c: RemoteController) {
 private fun DiscoverTab(state: RemoteState, c: RemoteController, onEnterIp: () -> Unit) {
     LaunchedEffect(Unit) { c.scan() } // opening the tab scans
     val ink = LocalRemote.current.ink
-    val busy = state.scanning || state.pairingIp != null
+    val busy = state.scanning || state.pairing != null
     Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Header: what was found, and a refresh key that spins while searching.
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val n = state.found.size
                 Text(
-                    when { state.scanning -> "Searching this Wi‑Fi…"; n == 0 -> "No boxes found"; n == 1 -> "1 box on this Wi‑Fi"; else -> "$n boxes on this Wi‑Fi" },
+                    when { state.scanning -> "Searching this Wi‑Fi…"; n == 0 -> "No TVs found"; n == 1 -> "1 TV on this Wi‑Fi"; else -> "$n TVs on this Wi‑Fi" },
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (state.scanning) "This takes a few seconds" else "The phone and the box must share the Wi‑Fi",
+                    if (state.scanning) "This takes a few seconds" else "Google TV, Android TV and Jio boxes on this Wi‑Fi",
                     style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f),
                 )
             }
             RefreshKey(spinning = state.scanning, onClick = { if (!busy) c.scan() })
         }
-        for (ip in state.found) BoxCard(
-            ip = ip,
-            current = ip == state.box?.ip,
-            pairing = ip == state.pairingIp,
-            canPair = state.pairingIp == null,
-            onPair = { c.pair(ip) },
-        )
+        for (f in state.found) {
+            val saved = state.devices.firstOrNull { it.kind == f.kind && it.host == f.host }
+            BoxCard(
+                found = f,
+                current = saved != null && saved.id == state.device?.id,
+                paired = saved != null,
+                pairing = state.pairing?.target?.host == f.host,
+                canPair = state.pairing == null,
+                onPair = { if (saved != null) c.select(saved.id) else c.pair(f) },
+            )
+        }
         if (!state.scanning && state.found.isEmpty()) EmptyFound(onEnterIp)
     }
 }
@@ -338,9 +398,9 @@ private fun RefreshKey(spinning: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One box found: a TV badge, its name and address, and Pair / pairing / Connected at the right. */
+/** One TV found: a badge, its name, kind and address, and Pair / Use / pairing / Connected at the right. */
 @Composable
-private fun BoxCard(ip: String, current: Boolean, pairing: Boolean, canPair: Boolean, onPair: () -> Unit) {
+private fun BoxCard(found: Found, current: Boolean, paired: Boolean, pairing: Boolean, canPair: Boolean, onPair: () -> Unit) {
     val ink = LocalRemote.current.ink
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ink.copy(alpha = 0.06f)).padding(10.dp)
@@ -352,8 +412,11 @@ private fun BoxCard(ip: String, current: Boolean, pairing: Boolean, canPair: Boo
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Jio set-top box", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(ip, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f))
+            Text(if (found.kind == DeviceKind.JIO) "Jio set-top box" else found.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                (if (found.kind == DeviceKind.JIO) "" else "Google TV · ") + found.host,
+                style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.6f),
+            )
         }
         when {
             current -> Row(
@@ -367,7 +430,7 @@ private fun BoxCard(ip: String, current: Boolean, pairing: Boolean, canPair: Boo
             pairing -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = ink)
             }
-            else -> PillButton("Pair", onPair, enabled = canPair)
+            else -> PillButton(if (paired) "Use" else "Pair", onPair, enabled = canPair)
         }
     }
 }
@@ -382,7 +445,7 @@ private fun EmptyFound(onEnterIp: () -> Unit) {
     ) {
         Icon(painterResource(R.drawable.ic_tv), null, Modifier.size(36.dp), tint = ink.copy(alpha = 0.35f))
         Spacer(Modifier.height(8.dp))
-        Text("Is the box on and on this Wi‑Fi?", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f))
+        Text("Is the TV on and on this Wi‑Fi?", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f))
         Spacer(Modifier.height(14.dp))
         PillButton("Enter IP instead", onEnterIp)
     }
@@ -391,12 +454,52 @@ private fun EmptyFound(onEnterIp: () -> Unit) {
 @Composable
 private fun IpTab(state: RemoteState, c: RemoteController) {
     var ip by rememberSaveable { mutableStateOf("") }
-    Text("Find it on the box: Settings → Network → Wi‑Fi.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        "Google TV: Settings → Network & Internet → your Wi‑Fi. Jio box: Settings → Network → Wi‑Fi.",
+        color = LocalRemote.current.ink.copy(alpha = 0.7f),
+    )
     OutlinedTextField(
         ip, { ip = it }, Modifier.fillMaxWidth(),
-        label = { Text("Box IP address") }, placeholder = { Text("192.168.1.54") }, singleLine = true,
+        label = { Text("TV IP address") }, placeholder = { Text("192.168.1.54") }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { c.pair(ip) }),
     )
-    PillButton("Pair", { c.pair(ip) }, Modifier.fillMaxWidth(), enabled = state.pairingIp == null && ip.isNotBlank())
+    PillButton("Pair", { c.pair(ip) }, Modifier.fillMaxWidth(), enabled = state.pairing == null && ip.isNotBlank())
+}
+
+/**
+ * Pairing an Android TV: it shows a 6-character code (0–9, A–F) on screen. The field takes only those, in capitals,
+ * and pairs by itself once all 6 are in. A code that doesn't fit is caught on the phone.
+ */
+@Composable
+private fun CodeEntry(pairing: Pairing, c: RemoteController) {
+    var code by rememberSaveable { mutableStateOf("") }
+    val ink = LocalRemote.current.ink
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(pairing.error) { if (pairing.error != null) code = "" }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Enter the code on ${pairing.target.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() })
+        Text("The TV shows a 6‑character code now. Letters are A to F.", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f))
+        OutlinedTextField(
+            code,
+            { typed ->
+                code = typed.uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                if (code.length == 6 && !pairing.busy) c.submitCode(code)
+            },
+            Modifier.fillMaxWidth().focusRequester(focus),
+            label = { Text("Code") }, placeholder = { Text("A1B2C3") }, singleLine = true,
+            textStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 6.sp),
+            isError = pairing.error != null,
+            supportingText = pairing.error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (code.length == 6) c.submitCode(code) }),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            PillButton("Cancel", c::cancelPairing, Modifier.weight(1f))
+            if (pairing.busy) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = ink) }
+            else PillButton("Pair", { c.submitCode(code) }, Modifier.weight(1f), enabled = code.length == 6)
+        }
+    }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -420,12 +421,12 @@ private fun BoxCard(found: Found, current: Boolean, paired: Boolean, pairing: Bo
         }
         when {
             current -> Row(
-                Modifier.clip(RoundedCornerShape(50)).background(Color(0x2234C759)).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(50)).background(if (darkInk(ink)) Color(0x2234C759) else Color(0x3830D158)).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF34C759)))
                 Spacer(Modifier.width(6.dp))
-                Text("Connected", style = MaterialTheme.typography.labelLarge, color = Color(0xFF1E8E3E))
+                Text("Connected", style = MaterialTheme.typography.labelLarge, color = if (darkInk(ink)) Color(0xFF1E8E3E) else Color(0xFF30D158))
             }
             pairing -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = ink)
@@ -503,3 +504,6 @@ private fun CodeEntry(pairing: Pairing, c: RemoteController) {
         }
     }
 }
+
+/** True on the light (silver) theme, where the ink is dark: greens there must be deep, on graphite bright. */
+private fun darkInk(ink: Color) = ink.luminance() < 0.5f

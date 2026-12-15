@@ -88,12 +88,13 @@ val BODY_CORNER = 24.dp
 
 /**
  * The remote, sized to the screen. [c] is one key cell, as in the widget:
- *  - portrait, laid out for one thumb (the app keeps it at the bottom of the screen): Mute and Power, rarely
+ *  - portrait, centered: Power, the clickpad, then Back | Home, Play | volume, Mute | volume
+ *  - portrait, one hand: laid out for one thumb (the app keeps it at the bottom of the screen): Mute and Power, rarely
  *    used, on top; the clickpad where the thumb rests with volume beside it; Back | Home | Play along the bottom
  *  - landscape: the clickpad on the left, the two key columns on the right
  */
 @Composable
-fun RemoteLayout(onKey: (RemoteKey) -> Unit) {
+fun RemoteLayout(onKey: (RemoteKey) -> Unit, oneHand: Boolean = true) {
     // The indicator slot flashes on every key sent, like a remote's LED.
     val led = remember { Animatable(0f) }
     val ledScope = rememberCoroutineScope()
@@ -102,14 +103,14 @@ fun RemoteLayout(onKey: (RemoteKey) -> Unit) {
         ledScope.launch { led.snapTo(1f); led.animateTo(0f, tween(420, easing = FastOutSlowInEasing)) }
         Unit
     }
-    CompositionLocalProvider(LocalLed provides led.value) { Layout(send) }
+    CompositionLocalProvider(LocalLed provides led.value) { Layout(send, oneHand) }
 }
 
 /** How bright the indicator is right now (0 off, 1 lit). */
 private val LocalLed = compositionLocalOf { 0f }
 
 @Composable
-private fun Layout(onKey: (RemoteKey) -> Unit) {
+private fun Layout(onKey: (RemoteKey) -> Unit, oneHand: Boolean) {
     val config = LocalConfiguration.current
     val w = config.screenWidthDp.dp - 48.dp
     val h = config.screenHeightDp.dp - 120.dp
@@ -123,6 +124,16 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
                 Spacer(Modifier.width(c * 0.2f))
                 Keys(c, onKey)
             }
+        }
+    } else if (!oneHand) {
+        // Centered: the classic tall remote.
+        val c = minOf(w / 2.44f, h / 6.55f, 110.dp)
+        Body(c) {
+            PowerStrip(c * 2, c, onKey)
+            Spacer(Modifier.height(c * 0.15f))
+            ClickPad(c * 2, onKey)
+            Spacer(Modifier.height(c * 0.25f))
+            Keys(c, onKey)
         }
     } else {
         val c = minOf(w / 3.64f, h / 4.6f, 100.dp)

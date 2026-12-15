@@ -82,6 +82,8 @@ fun App(
     onAddWidget: () -> Unit,
     theme: ThemeMode,
     onTheme: (ThemeMode) -> Unit,
+    remote: RemoteMode,
+    onRemote: (RemoteMode) -> Unit,
 ) {
     val state by controller.state.collectAsState()
     var sheet by rememberSaveable { mutableStateOf(openConnect) }
@@ -135,6 +137,21 @@ fun App(
                                     )
                                     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.12f))
                                     Text(
+                                        "Remote", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
+                                    )
+                                    for (mode in RemoteMode.entries) DropdownMenuItem(
+                                        text = { Text(mode.label) }, colors = items,
+                                        leadingIcon = {
+                                            RadioButton(
+                                                selected = mode == remote, onClick = null,
+                                                colors = RadioButtonDefaults.colors(selectedColor = Color.White, unselectedColor = Color.White.copy(alpha = 0.55f)),
+                                            )
+                                        },
+                                        onClick = { pick { onRemote(mode) } },
+                                    )
+                                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Color.White.copy(alpha = 0.12f))
+                                    Text(
                                         "Theme", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                                         style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.55f),
                                     )
@@ -158,16 +175,16 @@ fun App(
     ) { padding ->
         // Portrait: the remote sits at the bottom, in reach of one thumb. Landscape (two hands): centred.
         // It scrolls only when the screen is too short.
-        val portrait = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = if (portrait) Alignment.BottomCenter else Alignment.Center) {
+        val bottom = remote == RemoteMode.ONE_HAND && LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = if (bottom) Alignment.BottomCenter else Alignment.Center) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = if (portrait) 20.dp else 12.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = if (bottom) 20.dp else 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (state.status == BoxStatus.OFFLINE) PillButton("Check again", controller::check)
                 if (!sheet) state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) })
+                RemoteLayout(onKey = { key -> if (state.box == null) sheet = true else controller.press(key) }, oneHand = remote == RemoteMode.ONE_HAND)
             }
         }
     } }

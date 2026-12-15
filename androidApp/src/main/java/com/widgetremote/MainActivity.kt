@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var theme by remember { mutableStateOf(Appearance.load(this)) }
+            var remote by remember { mutableStateOf(Appearance.loadRemote(this)) }
             MonoTheme(theme) {
                 App(
                     vm.controller,
@@ -32,6 +33,8 @@ class MainActivity : ComponentActivity() {
                         Appearance.save(this, mode)
                         WifiWatch.refresh(this) // the widget takes the new look
                     },
+                    remote = remote,
+                    onRemote = { mode -> remote = mode; Appearance.saveRemote(this, mode) },
                 )
             }
         }

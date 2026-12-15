@@ -132,6 +132,7 @@ Use no network library in v1: plain `DatagramSocket` behind `UdpLink`.
 - Android only for now (KMP layout kept for a later iOS target).
 - Package `com.widgetremote`, app name WidgetRemote.
 - v1 target: Jio set‑top box over Wi‑Fi. Android TV / Google TV stays a later phase.
+- Android TV / Google TV: planned in [docs/ANDROID_TV_PLAN.md](docs/ANDROID_TV_PLAN.md) (Android TV Remote v2, TLS 6466/6467).
 
 ## 10. Progress
 

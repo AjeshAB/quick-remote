@@ -73,9 +73,8 @@ class RemoteWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val box = AndroidBoxStore(context).load()
-        val wifi = WifiWatch.connected(context)
-        provideContent { Content(box, wifi) }
+        // Read inside the content: each update() recomposes it, so the box, Wi‑Fi and pressed key stay current.
+        provideContent { Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key) }
     }
 
     /**
@@ -87,7 +86,7 @@ class RemoteWidget : GlanceAppWidget() {
      * Every layout has a status strip on top with Power at its right, like a real remote.
      */
     @Composable
-    private fun Content(box: SavedBox?, wifi: Boolean) {
+    private fun Content(box: SavedBox?, wifi: Boolean, pressed: RemoteKey?) {
         val context = LocalContext.current
         val size = LocalSize.current
         // The silver body fills the whole widget; only a thin inner margin (INSET cells a side) around the keys.
@@ -99,6 +98,7 @@ class RemoteWidget : GlanceAppWidget() {
         val openApp = actionStartActivity<MainActivity>(actionParametersOf(CONNECT to (box == null)))
         val tap = { k: RemoteKey -> if (box == null) openApp else actionStartService(KeyService.intent(context, k), isForegroundService = true) }
         val status = status(box, wifi, openApp)
+        down = pressed
 
         run {
             when {
@@ -126,6 +126,9 @@ class RemoteWidget : GlanceAppWidget() {
             }
         }
     }
+
+    /** The key drawn pressed in this composition (set from [WidgetPress] at the top of [Content]). */
+    private var down: RemoteKey? = null
 
     /**
      * The silver body: fills the widget edge to edge, keys centred in it. Widgets can only clip plain round corners,
@@ -216,23 +219,51 @@ class RemoteWidget : GlanceAppWidget() {
     private fun Cell(c: Dp, content: @Composable () -> Unit) =
         Box(GlanceModifier.size(c), contentAlignment = Alignment.Center) { content() }
 
-    /** Black clickpad: a ring with a white dot at each direction around a darker centre (OK). */
+    /** Black clickpad: a ring with a white dot at each direction around a darker centre (OK); the pressed part lights. */
     @Composable
     private fun DPad(tap: (RemoteKey) -> Action, d: Dp) {
-        Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.wr_key)).cornerRadius(d / 2), contentAlignment = Alignment.Center) {
+        val context = LocalContext.current
+        val lit = down?.takeIf { it in PAD_KEYS }
+        val pad = remember(d, lit) { padImage(context, d, lit) }
+        Box(GlanceModifier.size(d), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(pad), null, GlanceModifier.size(d))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Zone(RemoteKey.UP, tap, d * 0.5f, d * 0.25f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Zone(RemoteKey.LEFT, tap, d * 0.25f, d * 0.5f)
-                    Box(
-                        GlanceModifier.size(d * 0.5f).background(ImageProvider(R.drawable.wr_center)).cornerRadius(d * 0.25f)
-                            .clickable(tap(RemoteKey.OK)).semantics { contentDescription = "OK" },
-                    ) {}
+                    Zone(RemoteKey.OK, tap, d * 0.5f, d * 0.5f)
                     Zone(RemoteKey.RIGHT, tap, d * 0.25f, d * 0.5f)
                 }
                 Zone(RemoteKey.DOWN, tap, d * 0.5f, d * 0.25f)
             }
         }
+    }
+
+    /** The clickpad as drawn in the app: ring, dots, darker centre; the [lit] side or centre a shade lighter. */
+    private fun padImage(context: Context, size: Dp, lit: RemoteKey?): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val px = (size.value * density).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val r = px / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = 0xFF1C1C1E.toInt(); canvas.drawCircle(r, r, r, paint)
+        if (lit != null && lit != RemoteKey.OK) {
+            val start = when (lit) { RemoteKey.RIGHT -> -45f; RemoteKey.DOWN -> 45f; RemoteKey.LEFT -> 135f; else -> 225f }
+            val ring = r * 0.5f
+            val mid = r - ring / 2
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = ring; paint.color = 0x24FFFFFF
+            canvas.drawArc(r - mid, r - mid, r + mid, r + mid, start, 90f, false, paint)
+            paint.style = Paint.Style.FILL
+        }
+        paint.color = 0xFFFFFFFF.toInt()
+        val dot = 2f * density
+        for ((dx, dy) in listOf(0f to -1f, 0f to 1f, -1f to 0f, 1f to 0f)) canvas.drawCircle(r + dx * r * 0.8f, r + dy * r * 0.8f, dot, paint)
+        paint.color = if (lit == RemoteKey.OK) 0xFF3A3A3C.toInt() else 0xFF121214.toInt()
+        canvas.drawCircle(r, r, r * 0.5f, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = density; paint.color = 0xFF2E2E31.toInt()
+        canvas.drawCircle(r, r, r * 0.5f, paint)
+        return bitmap
     }
 
     /** A direction's tap area on the ring, marked by a small white dot. */
@@ -241,7 +272,7 @@ class RemoteWidget : GlanceAppWidget() {
         Box(
             GlanceModifier.width(width).height(height).clickable(tap(key)).semantics { contentDescription = key.label() },
             contentAlignment = Alignment.Center,
-        ) { Box(GlanceModifier.size(4.dp).cornerRadius(2.dp).background(WHITE)) {} }
+        ) {}
     }
 
     /** Tall black volume pill: + on top, − below. */
@@ -253,7 +284,8 @@ class RemoteWidget : GlanceAppWidget() {
         ) {
             for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
                 Box(
-                    GlanceModifier.width(width).height(height / 2).clickable(tap(key)).semantics { contentDescription = key.label() },
+                    GlanceModifier.width(width).height(height / 2).background(if (key == down) PRESSED else CLEAR)
+                        .clickable(tap(key)).semantics { contentDescription = key.label() },
                     contentAlignment = Alignment.Center,
                 ) { Image(ImageProvider(icon), null, GlanceModifier.size(width * 0.42f)) }
             }
@@ -264,7 +296,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Key(key: RemoteKey, icon: Int, tap: (RemoteKey) -> Action, size: Dp) {
         Box(
-            GlanceModifier.size(size).background(ImageProvider(R.drawable.wr_key)).cornerRadius(size / 2).clickable(tap(key))
+            GlanceModifier.size(size).background(ImageProvider(if (key == down) R.drawable.wr_key_down else R.drawable.wr_key)).cornerRadius(size / 2).clickable(tap(key))
                 .semantics { contentDescription = key.label() },
             contentAlignment = Alignment.Center,
         ) { Image(ImageProvider(icon), null, GlanceModifier.size(size * 0.42f)) }
@@ -275,7 +307,9 @@ class RemoteWidget : GlanceAppWidget() {
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
         private val INK = ColorProvider(Color(0xFF3A3A3C))
-        private val WHITE = ColorProvider(Color.White)
+        private val PRESSED = ColorProvider(Color(0x33FFFFFF))
+        private val CLEAR = ColorProvider(Color.Transparent)
+        private val PAD_KEYS = setOf(RemoteKey.UP, RemoteKey.DOWN, RemoteKey.LEFT, RemoteKey.RIGHT, RemoteKey.OK)
         private val GREEN = ColorProvider(Color(0xFF34C759))
         private val RED = ColorProvider(Color(0xFFFF3B30))
         private val GREY = ColorProvider(Color(0xFF8E8E93))

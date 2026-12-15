@@ -49,7 +49,10 @@ class KeyService : Service() {
         if (wifi != lastWifi) { lastWifi = wifi; WifiWatch.refresh(this) } // the widget shows the change at once
         // A click for each key; a double buzz when it can't go anywhere. Runs after startForeground: Android
         // ignores touch vibrations from apps in the background.
-        if (key != null && box != null) buzz(if (wifi) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
+        if (key != null && box != null) {
+            buzz(if (wifi) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK)
+            WidgetPress.flash(this, key)
+        }
         if (!wifi) {
             Toast.makeText(this, "Phone isn’t on Wi‑Fi. Connect to the box’s Wi‑Fi", Toast.LENGTH_SHORT).show()
         } else if (key != null && box != null) {

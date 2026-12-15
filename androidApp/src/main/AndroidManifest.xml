@@ -31,5 +31,24 @@
         <receiver android:name=".widget.WifiReceiver" android:exported="false" />
         <service android:name=".widget.WidgetCheckJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".widget.KeyService" android:exported="false" android:foregroundServiceType="shortService" />
+        <!-- Quick Settings (control center): the mini remote, and one-key tiles. -->
+        <activity android:name=".tile.MiniRemoteActivity" android:exported="false" android:theme="@style/Theme.WidgetRemote.Overlay"
+            android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" />
+        <service android:name=".tile.RemoteTile" android:exported="true" android:label="TV Remote" android:icon="@drawable/ic_tv"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".tile.PlayPauseTile" android:exported="true" android:label="TV Play/Pause" android:icon="@drawable/ic_play_pause"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".tile.MuteTile" android:exported="true" android:label="TV Mute" android:icon="@drawable/ic_mute"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".tile.PowerTile" android:exported="true" android:label="TV Power" android:icon="@drawable/ic_power"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
     </application>
 </manifest>

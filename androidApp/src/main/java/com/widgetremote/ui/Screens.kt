@@ -77,6 +77,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.widgetremote.R
+import com.widgetremote.tile.requestRemoteTile
 import com.widgetremote.app.BoxStatus
 import com.widgetremote.app.RemoteController
 import com.widgetremote.app.RemoteState
@@ -191,6 +192,11 @@ private fun MoreSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton("Add widget", onAddWidget, Modifier.weight(1f), icon = R.drawable.ic_widgets)
             PillButton("Forget box", onForget, Modifier.weight(1f), icon = R.drawable.ic_delete, enabled = hasBox)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val context = LocalContext.current
+            Spacer(Modifier.height(12.dp))
+            PillButton("Add to Quick Settings", { requestRemoteTile(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_tv)
         }
         Spacer(Modifier.height(24.dp))
         SectionLabel("Remote")

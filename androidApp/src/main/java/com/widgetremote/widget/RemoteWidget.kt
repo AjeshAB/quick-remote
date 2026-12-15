@@ -48,6 +48,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -77,7 +78,11 @@ class RemoteWidget : GlanceAppWidget() {
         provideContent {
             // This widget's own Customize choices; its theme follows the app's unless set.
             val style = WidgetStyle.load(context, appWidgetId)
-            val look = if (style.transparent) Look.GLASS else Look.of(style.theme ?: Appearance.load(context))
+            val look = when (style.background) {
+                WidgetBackground.GLASS -> Look.GLASS
+                WidgetBackground.DOT -> Look.DOT
+                WidgetBackground.METAL -> Look.of(style.theme ?: Appearance.load(context))
+            }
             CompositionLocalProvider(LocalWidget provides Styled(look, style)) {
                 Content(AndroidBoxStore(context).load(), WifiWatch.connected(context), WidgetPress.key)
             }
@@ -144,7 +149,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         Column(
-            (if (LocalWidget.current.style.transparent) GlanceModifier.fillMaxSize() // keys straight on the wallpaper
+            (if (look.body == 0) GlanceModifier.fillMaxSize() // glass: keys straight on the wallpaper
             else GlanceModifier.fillMaxSize().background(ImageProvider(look.body)).cornerRadius(BODY_CORNER)).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
@@ -188,8 +193,12 @@ class RemoteWidget : GlanceAppWidget() {
                 Box(GlanceModifier.size(6.dp).cornerRadius(3.dp).background(status.dot)) {}
                 Spacer(GlanceModifier.width(6.dp))
                 Text(
-                    if (textWidth > 150.dp) status.long else status.short,
-                    style = TextStyle(color = look.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1,
+                    (if (textWidth > 150.dp) status.long else status.short).let { if (look.mono) it.uppercase() else it },
+                    style = TextStyle(
+                        color = look.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                        fontFamily = if (look.mono) FontFamily.Monospace else null,
+                    ),
+                    maxLines = 1,
                 )
             }
             Spacer(GlanceModifier.width(8.dp))
@@ -250,7 +259,7 @@ class RemoteWidget : GlanceAppWidget() {
         ) {
             for ((key, icon) in listOf(RemoteKey.VOL_UP to R.drawable.wi_plus, RemoteKey.VOL_DOWN to R.drawable.wi_minus)) {
                 Box(
-                    GlanceModifier.width(width).height(height / 2).background(if (key == down) PRESSED else CLEAR)
+                    GlanceModifier.width(width).height(height / 2).background(if (key == down) look.rockerDown else CLEAR)
                         .clickable(tap(key), NO_RIPPLE).semantics { contentDescription = key.label() },
                     contentAlignment = Alignment.Center,
                 ) { Image(ImageProvider(icon), null, GlanceModifier.size(width * 0.42f)) }
@@ -272,7 +281,6 @@ class RemoteWidget : GlanceAppWidget() {
         private const val INSET = 0.1f // inner margin, in key cells
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
-        private val PRESSED = ColorProvider(Color(0x33FFFFFF))
         private val CLEAR = ColorProvider(Color.Transparent)
         private val NO_RIPPLE = R.drawable.wr_no_ripple // keys light up themselves; no default ripple
         private val GREEN = ColorProvider(Color(0xFF34C759))
@@ -302,6 +310,8 @@ class RemoteWidget : GlanceAppWidget() {
 private class Look(
     val body: Int, val power: Int, val powerIcon: Int, val keyDown: Int, val ink: ColorProvider,
     val key: Int = R.drawable.wr_key,
+    val mono: Boolean = false, // status in monospace capitals (Dot)
+    val rockerDown: ColorProvider = ColorProvider(Color(0x33FFFFFF)), // a volume half while pressed
     val rocker: Int = R.drawable.wr_rocker,
     val pads: List<Int> = listOf(
         R.drawable.wr_pad, R.drawable.wr_pad_up, R.drawable.wr_pad_down,
@@ -322,6 +332,17 @@ private class Look(
             pads = listOf(
                 R.drawable.wr_glass_pad, R.drawable.wr_glass_pad_up, R.drawable.wr_glass_pad_down,
                 R.drawable.wr_glass_pad_left, R.drawable.wr_glass_pad_right, R.drawable.wr_glass_pad_ok,
+            ),
+        )
+        /** Dot: matte black under a dot grid, outlined keys, red when pressed, monospace status. */
+        val DOT = Look(
+            body = R.drawable.wr_dot_body, power = R.drawable.wr_dot_power, powerIcon = R.drawable.wi_power_red,
+            keyDown = R.drawable.wr_dot_key_down, ink = ColorProvider(Color.White),
+            key = R.drawable.wr_dot_key, rocker = R.drawable.wr_dot_rocker, mono = true,
+            rockerDown = ColorProvider(Color(0xFFE5252A)),
+            pads = listOf(
+                R.drawable.wr_dot_pad, R.drawable.wr_dot_pad_up, R.drawable.wr_dot_pad_down,
+                R.drawable.wr_dot_pad_left, R.drawable.wr_dot_pad_right, R.drawable.wr_dot_pad_ok,
             ),
         )
         fun of(mode: ThemeMode) = when (mode) { ThemeMode.SYSTEM -> SYSTEM; ThemeMode.LIGHT -> LIGHT; ThemeMode.DARK -> DARK }

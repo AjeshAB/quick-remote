@@ -55,7 +55,7 @@ class WidgetConfigActivity : ComponentActivity() {
                         Text("Customize widget", style = MaterialTheme.typography.headlineSmall, color = ink)
                         Text("Applies to this widget only.", style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.6f))
                         Spacer(Modifier.height(16.dp))
-                        Label(if (style.transparent) "Theme (Metal only; glass keys are white)" else "Theme")
+                        Label(if (style.background == WidgetBackground.METAL) "Theme" else "Theme (for Metal)")
                         val themes = listOf(null) + ThemeMode.entries
                         ToggleTabs(
                             listOf("App", "System", "Light", "Dark"), themes.indexOf(style.theme),
@@ -63,7 +63,7 @@ class WidgetConfigActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.height(12.dp))
                         Label("Background")
-                        ToggleTabs(listOf("Metal", "Glass"), if (style.transparent) 1 else 0, { style = style.copy(transparent = it == 1) })
+                        ToggleTabs(WidgetBackground.entries.map { it.label }, style.background.ordinal, { style = style.copy(background = WidgetBackground.entries[it]) })
                         Spacer(Modifier.height(12.dp))
                         Label("Status line")
                         ToggleTabs(listOf("Show", "Hide"), if (style.status) 0 else 1, { style = style.copy(status = it == 0) })

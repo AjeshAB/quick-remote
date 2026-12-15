@@ -138,20 +138,22 @@ private fun Layout(onKey: (RemoteKey) -> Unit, oneHand: Boolean) {
     } else {
         val c = minOf(w / 3.64f, h / 4.6f, 100.dp)
         val width = c * 3.2f
+        val k = c * 0.71f // four keys and three even gaps fill the width
         Body(c) {
-            PowerStrip(width, c, onKey, mute = true)
+            PowerStrip(width, c, onKey, oneHandKey = k)
             Spacer(Modifier.height(c * 0.2f))
-            // Every row spans the same width with its outer keys flush to its edges, so the left edges
-            // (Mute, clickpad, Back) and right edges (Power, volume, Play) line up, and the light sits over Home.
+            // Every row spans the same width with its outer keys flush to its edges: the clickpad and Back on the
+            // left; Power, volume and Mute in one column on the right.
             Row(Modifier.width(width), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                ClickPad(c * 2, onKey)
-                Rocker(c * 0.82f, c * 1.9f, onKey)
+                ClickPad(c * 2.3f, onKey)
+                Rocker(k, c * 2.2f, onKey)
             }
             Spacer(Modifier.height(c * 0.3f))
             Row(Modifier.width(width), horizontalArrangement = Arrangement.SpaceBetween) {
-                BlackKey(RemoteKey.BACK, R.drawable.wi_back, c * 0.82f, onKey)
-                BlackKey(RemoteKey.HOME, R.drawable.wi_home, c * 0.82f, onKey)
-                BlackKey(RemoteKey.PLAY_PAUSE, R.drawable.wi_play_pause, c * 0.82f, onKey)
+                BlackKey(RemoteKey.BACK, R.drawable.wi_back, k, onKey)
+                BlackKey(RemoteKey.HOME, R.drawable.wi_home, k, onKey)
+                BlackKey(RemoteKey.PLAY_PAUSE, R.drawable.wi_play_pause, k, onKey)
+                BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, k, onKey)
             }
         }
     }
@@ -174,12 +176,10 @@ private fun Body(c: Dp, content: @Composable () -> Unit) {
 
 /** Top of the remote: an indicator slot in the middle, the small outlined Power at the right ([mute]: Mute at the left). */
 @Composable
-private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, mute: Boolean = false) {
-    // One-hand layout: Mute and Power are full-size keys, flush left and right, so they stand in straight columns
-    // with the keys below them (Back; volume and Play).
-    val key = if (mute) c * 0.82f else c * 0.55f
-    Box(Modifier.size(width, if (mute) key else c * 0.7f)) {
-        if (mute) Box(Modifier.align(Alignment.CenterStart)) { BlackKey(RemoteKey.MUTE, R.drawable.wi_mute, key, onKey) }
+private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, oneHandKey: Dp? = null) {
+    // One hand: Power is a full-size key, flush right over the volume and Mute column.
+    val key = oneHandKey ?: (c * 0.55f)
+    Box(Modifier.size(width, if (oneHandKey != null) key else c * 0.7f)) {
         val lit = LocalLed.current
         val colors = LocalRemote.current
         Box(
@@ -195,7 +195,7 @@ private fun PowerStrip(width: Dp, c: Dp, onKey: (RemoteKey) -> Unit, mute: Boole
             Box(
                 Modifier.fillMaxSize().clip(CircleShape).background(face).border(1.2.dp, colors.powerRim, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(key * 0.42f * (if (mute) 1f else 1.43f)), tint = colors.powerIcon) }
+            ) { Icon(painterResource(R.drawable.wi_power), null, Modifier.size(key * (if (oneHandKey != null) 0.42f else 0.6f)), tint = colors.powerIcon) }
         }
     }
 }

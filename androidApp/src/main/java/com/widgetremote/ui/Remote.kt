@@ -137,7 +137,7 @@ private fun Layout(onKey: (RemoteKey) -> Unit) {
 
 @Composable
 private fun Body(c: Dp, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(c * 0.5f)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.shadow(24.dp, shape).clip(shape).background(SILVER).border(1.dp, Color(0x33000000), shape).padding(c * 0.22f),
         horizontalAlignment = Alignment.CenterHorizontally,

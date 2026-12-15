@@ -123,7 +123,7 @@ class RemoteWidget : GlanceAppWidget() {
     @Composable
     private fun Body(c: Dp, content: @Composable () -> Unit) {
         Column(
-            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.wr_body)).cornerRadius(c * 0.5f).padding(c * INSET),
+            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.wr_body)).cornerRadius(CORNER).padding(c * INSET),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
@@ -239,6 +239,7 @@ class RemoteWidget : GlanceAppWidget() {
 
     companion object {
         private const val INSET = 0.1f // inner margin, in key cells
+        private val CORNER = 12.dp     // the remote body's corners
         private val MIN_CELL = 40.dp // below this, only the D-pad fits
 
         private val INK = ColorProvider(Color(0xFF3A3A3C))
